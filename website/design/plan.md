@@ -4849,7 +4849,7 @@ vid2sub's `phase-2` the same day, at `cb29cf8`, not yet on its `main`*) and in t
   no role, ahead of the bake-off as Qwen3.6 did, which decides later whether it replaces Qwen3.6 as the always-loaded
   model. Pinned at Unsloth's first upload, `93903a4` (2026-12-04), by Dan's override of the seven-day rule for these
   files. Its header, read by range requests: native context 1,048,576, architecture `qwen4exp` (Flash-Next's), 10
-  sparse-attention layers of 40 and an MTP layer. At ~68 GiB by arithmetic its full context doesn't fit beside the
+  sparse-attention layers of 40 and an MTP layer. At ~69 GiB by arithmetic its full context doesn't fit beside the
   always-loaded models, so it is listed three times over one set of files, as Qwen3-ASR is, each asked for by name:
   `qwen4-35b-a3b-256k` (~48 GiB), `-384k` (~52) and `-512k` (~55), each within the 56 left beside them with the
   reserve kept; none fits beside the coder. b11146 can't load it (its merged tensors arrived in b11886, its tokenizer

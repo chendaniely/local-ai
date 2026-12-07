@@ -1282,10 +1282,18 @@ def test_version_drift_checks_each_models_own_build():
     del probe.commands[(server, "--version")]
     assert failures(probe, registry=registry) == {"version drift": (
         f"{server} --version didn't run, or named no build: website/how-to/updates.md installs it")}
-    # A build the repo's versions file doesn't pin: the deployed registry isn't the repo's.
-    assert failures(probe_with(pin=False), registry=registry) == {"version drift": (
-        "embed and coder name llama.cpp build b12345, which stack/versions.yaml doesn't pin: `make apply` deploys the "
-        "repo's registry")}
+    # A build no llama.cpp component of the repo's versions file names: the deployed registry isn't the repo's. A
+    # component of another name at the same version doesn't count.
+    expected = {"version drift": ("embed and coder name llama.cpp build b12345, which no llama.cpp component of "
+                                  "stack/versions.yaml names: `make apply` deploys the repo's registry")}
+    assert failures(probe_with(pin=False), registry=registry) == expected
+    other = probe_with(pin=False)
+    other.texts[doctor.VERSIONS] = other.read(doctor.VERSIONS) + pinned.replace("llama.cpp-test", "open-thing")
+    assert failures(other, registry=registry) == expected
+    one = dataclasses.replace(REG, models={**REG.models,
+                                           "coder": dataclasses.replace(REG.models["coder"], build="b12345")})
+    assert failures(probe_with(pin=False), registry=one)["version drift"].startswith(
+        "coder names llama.cpp build b12345, which no llama.cpp component")
     # With memory low, by its folder: the binary must be there, and --version isn't run.
     probe = probe_with(mem=20.04)
     probe.entries[Path(server)] = ("chendaniely", "chendaniely", 0o755, "file")

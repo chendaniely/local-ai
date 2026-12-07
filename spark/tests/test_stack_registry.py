@@ -42,7 +42,7 @@ NATIVE_CTX = {
 # corrected budget check reached main the same day (Dan's decision), which let it run at all 262,144.
 # The exceptions, by name, each to its context and its twin at the full context over the same files: Qwen3-ASR at 32K,
 # which fits beside the coder, for when other work is running (Dan's decisions, 2026-10-23).
-# Qwen4 at its three sizes, with no twin at the full context: its native 1,048,576 tokens, about 68 GiB, don't fit
+# Qwen4 at its three sizes, with no twin at the full context: its native 1,048,576 tokens, about 69 GiB, don't fit
 # beside the always-loaded models (Dan's decisions, 2026-12-06), so None in a twin's place.
 BELOW_FULL = {"qwen3-asr-1.7b-32k": (32768, "qwen3-asr-1.7b-64k"), "qwen3-asr-0.6b-32k": (32768, "qwen3-asr-0.6b-64k"),
               "qwen4-35b-a3b-256k": (262144, None), "qwen4-35b-a3b-384k": (393216, None),
@@ -304,3 +304,19 @@ def test_whisper_decodes_each_window_without_the_text_before_it():
     assert whisper
     for model in whisper:
         assert option(model.args, "-mc", "--max-context") == "0", model.name
+
+
+def test_every_models_own_build_is_one_the_code_was_checked_against():
+    # A model's own llama.cpp build (Qwen4's, 2026-12-06) runs under render's flag tables and the front's reading of
+    # its answers: each must name the build's component in its TESTED_AGAINST, so a new build can't skip that check
+    # (the review of 96a1459). test_tested_against.py then holds them to stack/versions.yaml.
+    from spark import render
+    from spark.front import upstream
+    versions = load_versions(STACK_VERSIONS)
+    builds = [m for m in load_registry(STACK_REGISTRY).models.values() if m.build is not None]
+    assert builds
+    for model in builds:
+        [component] = [c.name for c in versions.values()
+                       if (c.name == "llama.cpp" or c.name.startswith("llama.cpp-")) and c.version == model.build]
+        for module in (render, upstream):
+            assert module.TESTED_AGAINST.get(component) == model.build, (module.__name__, model.name)

@@ -367,13 +367,21 @@ def brake_shared(brake: str) -> str:
 
 
 def check_builds(registry: Registry, versions: dict[str, Component]) -> None:
-    """Refuse a model's own llama.cpp build that stack/versions.yaml doesn't name as a llama.cpp component: a build is
-    pinned like any engine, and doctor checks it against that pin (Qwen4's, Dan's decision, 2026-12-06)."""
-    builds = {c.version for c in versions.values() if c.name == "llama.cpp" or c.name.startswith("llama.cpp-")}
+    """Refuse a model's own llama.cpp build that stack/versions.yaml doesn't name as a llama.cpp component, or names
+    by one not marked deployed: a build is pinned like any engine, `spark apply` refuses a deployed component with no
+    pin (versions.unpinned), and doctor checks the build against it (Qwen4's, Dan's decision, 2026-12-06). Marked
+    otherwise, a build would deploy unpinned, past the seven-day rule (the review of 96a1459)."""
+    builds = {c.version: c for c in versions.values() if c.name == "llama.cpp" or c.name.startswith("llama.cpp-")}
     for model in registry.models.values():
-        if model.build is not None and model.build not in builds:
+        if model.build is None:
+            continue
+        component = builds.get(model.build)
+        if component is None:
             raise RenderError(f"{model.name}: build {model.build} isn't in stack/versions.yaml: add it as a llama.cpp "
                               "component (llama.cpp-<what it's for>), as website/how-to/updates.md says")
+        if not component.deployed:
+            raise RenderError(f"{model.name}: build {model.build}'s component, {component.name}, must be deployed: "
+                              "true, so `spark apply` refuses it until it is pinned")
 
 
 def render(registry: Registry, versions: dict[str, Component], registry_text: str,

@@ -254,6 +254,10 @@ models:
   # 30 recurrent layers' state (~63 MiB each by arithmetic, ~0.5); ~3 for the compute buffers; and 1 for what this
   # leaves out. 48, 52 and 55 in all, each within the 56 beside the always-loaded models with the reserve kept
   # (117 − 44 − 17). Flash-Next, the same architecture, came out near its own per-token arithmetic on 2026-10-15.
+  # What the 1 GiB must cover (the review of 96a1459): the compute buffers grow a little with the context (b13005's
+  # qwen4exp.cpp: the top-k mask, F16 by the cache's length, and the indexer's scores, F32 by its pools; ~0.3 GiB more
+  # at 512K than at 256K, at a 512-token micro-batch), and the MTP draft runs in a context of its own, with its own
+  # compute buffer. At 512K, 54.8 rounds to 55 against the 56, so that 1 GiB is nearly all its slack.
   # Its projector, qwen3vl_merger, decodes an image causally, split across micro-batches (b13005's mtmd.cpp,
   # mtmd_decode_use_non_causal), so it needs no micro-batch that holds a whole image, as Gemma's does; an image is
   # up to 4,096 tokens, its own limit. --spec-type draft-mtp drafts with the MTP layer in the first shard (its header's

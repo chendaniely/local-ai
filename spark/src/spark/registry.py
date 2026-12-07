@@ -304,10 +304,11 @@ def _model(name: str, raw: dict, engines: dict[str, str]) -> Model:
                                 f"digits, '.', '_' and '-', folders split by '/', no part starting with '.' or '-' "
                                 f"(so no '..'); not {src[key]!r}")
     split = SPLIT.fullmatch(src["file"])
-    if split is not None and not (split["index"] == "00001" and int(split["count"]) > 1):
-        # llama-server loads a split model from its first shard, and Source.files finds the rest from its name.
-        raise RegistryError(f"{name}: source.file is a split GGUF: name its first shard, -00001-of-N with N above 1; "
-                            f"not {src['file']!r}")
+    if split is not None and not (split["index"] == "00001" and int(split["count"]) >= 1):
+        # llama-server loads a split model from its first shard, and Source.files finds the rest from its name. One
+        # shard of one (-00001-of-00001) is a legal name for a single file, and loads as one.
+        raise RegistryError(f"{name}: source.file is a split GGUF: name its first shard, -00001-of-N; not "
+                            f"{src['file']!r}")
     listed_args = _list(name, raw, "args")
     for arg in listed_args:
         if isinstance(arg, (dict, list)):

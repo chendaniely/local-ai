@@ -844,9 +844,9 @@ def test_an_absurd_footprint_is_still_refused_with_its_numbers(tmp_path):
         rendered(path)
 
 
-def with_component(name: str, version: str):
-    """A change for versions_with that adds a component `name` at `version`."""
-    return lambda c: c.update({name: {"version": version, "where": ["spark"], "pin": None, "deployed": False,
+def with_component(name: str, version: str, deployed: bool = True):
+    """A change for versions_with that adds a component `name` at `version`, unpinned."""
+    return lambda c: c.update({name: {"version": version, "where": ["spark"], "pin": None, "deployed": deployed,
                                       "docs": "https://example.org/", "changelog": "https://example.org/releases"}})
 
 
@@ -875,6 +875,11 @@ def test_render_refuses_a_build_the_versions_file_doesnt_name(tmp_path):
     with pytest.raises(RenderError, match="build b13005 isn't in stack/versions.yaml"):
         # A version alone isn't a llama.cpp build: the component must be llama.cpp's.
         rendered(path, versions_with(tmp_path, with_component("open-thing", "b13005")))
+    # Marked deployed, so `spark apply` refuses it until it has a pin (versions.unpinned): a build marked otherwise
+    # would deploy unpinned, past the seven-day rule (the review of 96a1459, 2026-12-06).
+    with pytest.raises(RenderError, match=r"^coder: build b13005's component, llama\.cpp-qwen4, must be deployed: "
+                                          r"true, so `spark apply` refuses it until it is pinned"):
+        rendered(path, versions_with(tmp_path, with_component("llama.cpp-qwen4", "b13005", deployed=False)))
 
 
 def test_each_engine_gets_its_own_flags():

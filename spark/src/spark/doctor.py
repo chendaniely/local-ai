@@ -1027,8 +1027,8 @@ def _own_builds(probe: Probe, registry: Registry, pins: dict[str, str], wrong: l
         who = _and(names)
         server = registry.binary(registry.models[names[0]])
         if build not in pinned:
-            wrong.append(f"{who} name llama.cpp build {build}, which stack/versions.yaml doesn't pin: `make apply` "
-                         "deploys the repo's registry")
+            wrong.append(f"{who} name{'s' if len(names) == 1 else ''} llama.cpp build {build}, which no llama.cpp "
+                         "component of stack/versions.yaml names: `make apply` deploys the repo's registry")
         elif low is not None:
             if (probe.entry(Path(server)) or ("", "", 0, ""))[3] != "file":
                 wrong.append(f"{server} is missing, or out of your account's reach: website/how-to/updates.md "
@@ -1040,7 +1040,8 @@ def _own_builds(probe: Probe, registry: Registry, pins: dict[str, str], wrong: l
             if code != 0 or said is None:
                 wrong.append(f"{server} --version didn't run, or named no build: website/how-to/updates.md installs it")
             elif f"b{said.group(1)}" != build:
-                wrong.append(f"{server} --version names b{said.group(1)}, not {build}, the build {who} name: {moves}")
+                wrong.append(f"{server} --version names b{said.group(1)}, not {build}, the build {who} "
+                             f"name{'s' if len(names) == 1 else ''}: {moves}")
             also += f", and {build} for {who}"
     return also
 

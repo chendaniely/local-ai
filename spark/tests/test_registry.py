@@ -96,11 +96,19 @@ def test_a_split_gguf_brings_its_other_shards(tmp_path):
     assert load_registry(FIXTURE).models["embed"].source.files() == ("embed.gguf",)
 
 
-@pytest.mark.parametrize("file", ["model-00002-of-00003.gguf", "model-00001-of-00001.gguf", "model-00004-of-00003.gguf"])
+@pytest.mark.parametrize("file", ["model-00002-of-00003.gguf", "model-00004-of-00003.gguf", "model-00000-of-00000.gguf"])
 def test_a_split_gguf_is_named_by_its_first_shard(tmp_path, file):
     with pytest.raises(RegistryError, match=r"^coder: source\.file is a split GGUF: name its first shard, "
-                                            r"-00001-of-N with N above 1; not "):
+                                            r"-00001-of-N; not "):
         load_registry(mutated(tmp_path, lambda d: d["models"]["coder"]["source"].update(file=file)))
+
+
+def test_one_shard_of_one_is_a_single_file(tmp_path):
+    # A legal gguf-split name for a single file, which llama.cpp loads as one (the review of 96a1459).
+    def change(d):
+        d["models"]["coder"]["source"]["file"] = "model-00001-of-00001.gguf"
+    source = load_registry(mutated(tmp_path, change)).models["coder"].source
+    assert source.files() == ("model-00001-of-00001.gguf",)
 
 
 def test_llama_cpp_serves_transcription(tmp_path):
