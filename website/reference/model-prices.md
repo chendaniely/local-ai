@@ -12,7 +12,10 @@ and `prices.yaml` beside it (each proxy's dated prices). So a change to either r
 The chat models are priced by size (Dan's decision, 2026-11-12, in
 [the meter's decisions](../design/usage-meter-qa.md#every-model-priced-by-a-proxy-chosen-by-size-2026-11-12)):
 the coder, the fast coder and Flash-Next as Sonnet, and Qwen3.6 and Gemma, with 3–4B parameters
-active per token, as Haiku. Until then every chat model was priced as Opus.
+active per token, as Haiku. Until then every chat model was priced as Opus. Qwen4 is the rule's one
+exception, priced as Sonnet at each of its three sizes (Dan's decision, 2026-12-06): its 3B active
+would make it Haiku, but Qwen's own benchmarks put it above the coder and level with Flash-Next,
+since its 20B n-gram table adds what it knows without adding active parameters.
 
 ## Every model
 
@@ -36,6 +39,9 @@ day that price began; the meter prices each request at the price of its own day.
 | `qwen3-asr-1.7b-64k` | OpenAI gpt-4o-mini-transcribe | 2026-09-01 | $1.25 | $1.25 | $5.00 |
 | `qwen3-asr-0.6b-32k` | OpenAI gpt-4o-mini-transcribe | 2026-09-01 | $1.25 | $1.25 | $5.00 |
 | `qwen3-asr-0.6b-64k` | OpenAI gpt-4o-mini-transcribe | 2026-09-01 | $1.25 | $1.25 | $5.00 |
+| `qwen4-35b-a3b-256k` | Sonnet 5.5 | 2026-10-07 | $2.00 | $0.10 | $10.00 |
+| `qwen4-35b-a3b-384k` | Sonnet 5.5 | 2026-10-07 | $2.00 | $0.10 | $10.00 |
+| `qwen4-35b-a3b-512k` | Sonnet 5.5 | 2026-10-07 | $2.00 | $0.10 | $10.00 |
 <!-- end of the table -->
 
 The fast coder (`qwen3.8-27b-sglang`) and Flash-Next (`qwen3.8-flash-next`, and `-mtp` with its

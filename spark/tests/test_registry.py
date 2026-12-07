@@ -50,6 +50,59 @@ def test_engine_must_serve_the_capability(tmp_path):
         load_registry(path)
 
 
+def test_a_llama_cpp_model_may_name_its_own_build(tmp_path):
+    # Qwen4 needs a newer llama.cpp than the stack's (Dan's decision, 2026-12-06): a model may name its build, whose
+    # llama-server sits in a folder beside the engines table's, and every other model keeps the table's.
+    registry = load_registry(mutated(tmp_path, lambda d: d["models"]["coder"].update(build="b13005")))
+    assert registry.models["coder"].build == "b13005"
+    assert registry.models["embed"].build is None
+    assert registry.binary(registry.models["coder"]) == "/opt/local-ai/bin/llama.cpp/b13005/llama-server"
+    assert registry.binary(registry.models["embed"]) == registry.engines["llama.cpp"]
+    assert registry.binary(registry.models["stt"]) == registry.engines["whisper.cpp"]
+
+
+@pytest.mark.parametrize("build", ["13005", "b13005x", "B13005", "b", "b13005/", "../b13005", 13005, None, ""])
+def test_a_build_is_a_llama_cpp_release_tag(tmp_path, build):
+    with pytest.raises(RegistryError, match=r"^coder: build must be a llama\.cpp release tag, b and its number"):
+        load_registry(mutated(tmp_path, lambda d: d["models"]["coder"].update(build=build)))
+
+
+def test_only_a_llama_cpp_model_names_a_build(tmp_path):
+    with pytest.raises(RegistryError, match=r"^stt: build is for a llama\.cpp model; whisper\.cpp has one binary"):
+        load_registry(mutated(tmp_path, lambda d: d["models"]["stt"].update(build="b13005")))
+
+
+def test_a_build_needs_the_engines_llama_server_in_a_builds_folder(tmp_path):
+    # The build's llama-server is found beside the table's, so the table's must sit in a folder named for its build.
+    def change(d):
+        d["engines"]["llama.cpp"] = "/opt/local-ai/bin/llama-server"
+        d["models"]["coder"]["build"] = "b13005"
+    with pytest.raises(RegistryError, match=r"^coder: build b13005 is found beside the engines table's llama-server, "
+                                            r"which must then sit in a build's folder, \.\.\./b<number>/llama-server; "
+                                            r"not /opt/local-ai/bin/llama-server"):
+        load_registry(mutated(tmp_path, change))
+
+
+def test_a_split_gguf_brings_its_other_shards(tmp_path):
+    # Qwen4's UD-Q4_K_XL is two shards, its n-gram table the second (2026-12-06): llama-server loads them all from the
+    # first, found beside it, so the registry names the first and every file it lists brings the rest.
+    def change(d):
+        d["models"]["coder"]["source"]["file"] = "Q4/model-00001-of-00003.gguf"
+    source = load_registry(mutated(tmp_path, change)).models["coder"].source
+    assert source.files() == ("Q4/model-00001-of-00003.gguf", "Q4/model-00002-of-00003.gguf",
+                              "Q4/model-00003-of-00003.gguf")
+    vision = load_registry(FIXTURE).models["vision-chat"].source
+    assert vision.files() == ("vision.gguf", "vision-mmproj.gguf")  # one file, and its projector last
+    assert load_registry(FIXTURE).models["embed"].source.files() == ("embed.gguf",)
+
+
+@pytest.mark.parametrize("file", ["model-00002-of-00003.gguf", "model-00001-of-00001.gguf", "model-00004-of-00003.gguf"])
+def test_a_split_gguf_is_named_by_its_first_shard(tmp_path, file):
+    with pytest.raises(RegistryError, match=r"^coder: source\.file is a split GGUF: name its first shard, "
+                                            r"-00001-of-N with N above 1; not "):
+        load_registry(mutated(tmp_path, lambda d: d["models"]["coder"]["source"].update(file=file)))
+
+
 def test_llama_cpp_serves_transcription(tmp_path):
     # Qwen3-ASR on llama-server b11146's /v1/audio/transcriptions, its audio projector the mmproj (2026-10-23).
     asr = {"label": "the ASR", "capability": "transcription", "resident": False, "engine": "llama.cpp",

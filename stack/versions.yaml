@@ -81,6 +81,20 @@ components:
     context7: /ggml-org/llama.cpp
     changelog: https://github.com/ggml-org/llama.cpp/releases
     advisories: https://github.com/ggml-org/llama.cpp/security/advisories
+  llama.cpp-qwen4:
+    # Qwen4's own build, beside the stack's b11146, which can't load it (Dan's decision, 2026-12-06): only the models
+    # that name it in the registry (build: b13005) run it, and upgrade day still moves the stack's llama.cpp as one.
+    # b13005 (2026-12-05) is the first with Qwen4's MTP fix; Qwen4 itself loads from b12969 (2026-12-03). The
+    # seven-day rule pins it on 2026-12-12, the arm64 CUDA 13.5 build's digest, as Phase 1's Task 11, Step 3 did b11146:
+    # until then pin is null, and since it is deployed: true, `spark apply` refuses to deploy.
+    version: b13005
+    where: [spark]
+    pin: null
+    deployed: true
+    docs: https://github.com/ggml-org/llama.cpp/tree/master/tools/server
+    context7: /ggml-org/llama.cpp
+    changelog: https://github.com/ggml-org/llama.cpp/releases
+    advisories: https://github.com/ggml-org/llama.cpp/security/advisories
   whisper.cpp:
     version: v1.9.4
     where: [spark]

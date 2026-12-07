@@ -87,6 +87,10 @@ CONTRACT: dict = {
         "qwen3-asr-1.7b-64k": {"roles": [], "resident": False},
         "qwen3-asr-0.6b-32k": {"roles": [], "resident": False},
         "qwen3-asr-0.6b-64k": {"roles": [], "resident": False},
+        # Qwen4, on demand at three sizes (Dan's decisions, 2026-12-06): new names, asked for by name.
+        "qwen4-35b-a3b-256k": {"roles": [], "resident": False},
+        "qwen4-35b-a3b-384k": {"roles": [], "resident": False},
+        "qwen4-35b-a3b-512k": {"roles": [], "resident": False},
     },
     # How long a key's request waits for its model's load, and its caps (too_many_requests, concurrency_limit).
     "key_groups": {

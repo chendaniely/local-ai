@@ -89,10 +89,19 @@ def _stand_in(name, capability="chat", engine="llama.cpp", file="m.gguf", repo="
                  args=(), roles=(), label=name)
 
 
+# The size rule's exceptions, each priced apart from its suggestion, with Dan's reason. Qwen4 (2026-12-06): 3B active,
+# so Haiku by the rule, but Qwen's own benchmarks put it above the coder and level with Flash-Next, both Sonnet.
+NOT_BY_SIZE = {"qwen4-35b-a3b-256k": "sonnet", "qwen4-35b-a3b-384k": "sonnet", "qwen4-35b-a3b-512k": "sonnet"}
+
+
 def test_the_suggestion_reproduces_every_registry_models_line():
     registry = load_registry(REPO / "stack" / "models.yaml")
     book = load()
     for name, model in registry.models.items():
+        if name in NOT_BY_SIZE:  # an exception must still differ from the rule, or it isn't one
+            assert book.mapping[name].tier == NOT_BY_SIZE[name], name
+            assert prices.suggest(name, model) != f"{name}: {{tier: {book.mapping[name].tier}}}", name
+            continue
         assert prices.suggest(name, model) == f"{name}: {{tier: {book.mapping[name].tier}}}"
 
 

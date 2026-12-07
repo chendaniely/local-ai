@@ -15,6 +15,9 @@ import yaml
 # llama.cpp's transcription is Qwen3-ASR's, through llama-server's /v1/audio/transcriptions (2026-10-23).
 ENGINES = {"llama.cpp": {"chat", "embeddings", "transcription"}, "whisper.cpp": {"transcription"}}
 NAME = re.compile(r"^[a-z0-9][a-z0-9.-]*$")
+BUILD = re.compile(r"b[0-9]+")  # a llama.cpp release tag, as its releases and its install folders name it: b13005
+# A split GGUF's shard, as llama.cpp's gguf-split names one: <stem>-00001-of-00002.gguf.
+SPLIT = re.compile(r"(?P<stem>.+)-(?P<index>[0-9]{5})-of-(?P<count>[0-9]{5})\.gguf")
 REVISION = re.compile(r"^[0-9a-f]{40}$")
 # A Hugging Face repo id, org/name, as the Hub allows one: neither part starts or ends with '.' or '-', and '--' and
 # '..' never appear ('--' is the Hub cache's separator: models--org--name).
@@ -67,6 +70,16 @@ class Source:
     file: str
     mmproj: str | None = None
 
+    def files(self) -> tuple[str, ...]:
+        """Every file the model needs from its snapshot, as `make pull` downloads them and `spark launch` checks them:
+        its file, the other shards of a split GGUF (llama-server loads them all from the first, beside it: Qwen4's
+        n-gram table is its second shard, 2026-12-06), and its projector."""
+        shards = (self.file,)
+        if (split := SPLIT.fullmatch(self.file)) is not None:
+            count = int(split["count"])
+            shards = tuple(f"{split['stem']}-{index:05d}-of-{count:05d}.gguf" for index in range(1, count + 1))
+        return shards + ((self.mmproj,) if self.mmproj else ())
+
 
 @dataclass(frozen=True)
 class Model:
@@ -88,6 +101,9 @@ class Model:
     # What its cold load was measured to take, which the soak records (Task 45): the gate caps a load's fall at it,
     # plus a margin, and flags a fall past that (rule 9). None until measured: the cap is then the footprint.
     cold_load_gib: float | None = None
+    # A llama.cpp model's own build, when it needs one the engines table's isn't (Qwen4, Dan's decision, 2026-12-06):
+    # its llama-server sits in that build's folder beside the table's. None: the table's. Registry.binary resolves it.
+    build: str | None = None
 
 
 @dataclass(frozen=True)
@@ -147,6 +163,15 @@ class Registry:
 
     def static_total_gib(self) -> float:
         return float(sum(m.footprint_gib for m in self.models.values()))
+
+    def binary(self, model: Model) -> str:
+        """The engine binary `model` runs: its engine's, from the engines table, or for a model that names its own
+        build, that build's llama-server, in the folder beside the table's (`_model` checked it sits in one)."""
+        table = self.engines[model.engine]
+        if model.build is None:
+            return table
+        server = Path(table)
+        return str(server.parent.with_name(model.build) / server.name)
 
 
 MODEL_KEYS = tuple(f.name for f in fields(Model) if f.name != "name")  # a model's name is its key
@@ -278,6 +303,11 @@ def _model(name: str, raw: dict, engines: dict[str, str]) -> Model:
             raise RegistryError(f"{name}: source.{key} must be a relative path inside the pinned snapshot: letters, "
                                 f"digits, '.', '_' and '-', folders split by '/', no part starting with '.' or '-' "
                                 f"(so no '..'); not {src[key]!r}")
+    split = SPLIT.fullmatch(src["file"])
+    if split is not None and not (split["index"] == "00001" and int(split["count"]) > 1):
+        # llama-server loads a split model from its first shard, and Source.files finds the rest from its name.
+        raise RegistryError(f"{name}: source.file is a split GGUF: name its first shard, -00001-of-N with N above 1; "
+                            f"not {src['file']!r}")
     listed_args = _list(name, raw, "args")
     for arg in listed_args:
         if isinstance(arg, (dict, list)):
@@ -295,6 +325,18 @@ def _model(name: str, raw: dict, engines: dict[str, str]) -> Model:
     for role in roles:
         if not isinstance(role, str):
             raise RegistryError(f"{name}: roles must be a list of strings; {role!r} is not one")
+    build = raw.get("build")
+    if "build" in raw:
+        if engine != "llama.cpp":
+            raise RegistryError(f"{name}: build is for a llama.cpp model; {engine} has one binary, the engines "
+                                "table's")
+        if not isinstance(build, str) or not BUILD.fullmatch(build):
+            raise RegistryError(f"{name}: build must be a llama.cpp release tag, b and its number (b13005), not "
+                                f"{build!r}")
+        table = Path(engines[engine])
+        if not BUILD.fullmatch(table.parent.name):
+            raise RegistryError(f"{name}: build {build} is found beside the engines table's llama-server, which must "
+                                f"then sit in a build's folder, .../b<number>/llama-server; not {table}")
     model = Model(
         name=name,
         capability=capability,
@@ -312,6 +354,7 @@ def _model(name: str, raw: dict, engines: dict[str, str]) -> Model:
         used_by=_text(name, raw, "used_by", required=False),
         needs_room=_flag(name, raw, "needs_room"),
         cold_load_gib=None if "cold_load_gib" not in raw else float(_number(name, raw, "cold_load_gib")),
+        build=build,
     )
     if model.footprint_gib <= 0 or model.ctx <= 0 or model.parallel < 1 or model.cache_ram_mib < 0:
         raise RegistryError(f"{name}: footprint, ctx and parallel must be positive; cache_ram_mib ≥ 0")

@@ -20,7 +20,12 @@ from spark.versions import Component, load_versions
 # The releases render's output was written for: llama-swap's config, and each engine's options (SPELLINGS and
 # REFUSED, below). test_tested_against.py fails once stack/versions.yaml moves one on without this: check render
 # against the new release, then move it.
-TESTED_AGAINST = {"llama-swap": "v257", "llama.cpp": "b11146", "whisper.cpp": "v1.9.4"}
+TESTED_AGAINST = {"llama-swap": "v257", "llama.cpp": "b11146", "whisper.cpp": "v1.9.4", "llama.cpp-qwen4": "b13005"}
+# llama.cpp-qwen4, Qwen4's own build (2026-12-06): b13005's common/arg.cpp, against b11146's, spells every option the
+# same way in the same groups, but drops --defrag-thold (-dt), which render neither passes nor lists, and adds 16,
+# none of which render lists, so each is refused as unlisted. Those that open a tunnel (--connect), reach private
+# addresses (--media-allow-private-urls, --ui-mcp-proxy-allow-private-urls) or serve tools without a key
+# (--allow-unauthenticated-tools) are all off by default. --spec-type still takes draft-mtp (common/speculative.cpp).
 TEMPLATES = Path("stack/templates")
 DEPLOY = "/opt/local-ai"
 HF_HOME = "/var/lib/local-ai/hf"
@@ -177,7 +182,7 @@ def _refused(model: Model, own: list[str]) -> dict[str, str]:
 
 
 def engine_cmd(model: Model, registry: Registry) -> list[str]:
-    binary = registry.engines[model.engine]
+    binary = registry.binary(model)  # the engines table's, or the model's own llama.cpp build (Qwen4's, 2026-12-06)
     main = model_path(model.source, model.source.file)
     if model.engine == "whisper.cpp":
         cmd = [binary, "--host", "127.0.0.1", "--port", "${PORT}", "--model", main,
@@ -361,10 +366,21 @@ def brake_shared(brake: str) -> str:
     return "\n".join(shared)
 
 
+def check_builds(registry: Registry, versions: dict[str, Component]) -> None:
+    """Refuse a model's own llama.cpp build that stack/versions.yaml doesn't name as a llama.cpp component: a build is
+    pinned like any engine, and doctor checks it against that pin (Qwen4's, Dan's decision, 2026-12-06)."""
+    builds = {c.version for c in versions.values() if c.name == "llama.cpp" or c.name.startswith("llama.cpp-")}
+    for model in registry.models.values():
+        if model.build is not None and model.build not in builds:
+            raise RenderError(f"{model.name}: build {model.build} isn't in stack/versions.yaml: add it as a llama.cpp "
+                              "component (llama.cpp-<what it's for>), as website/how-to/updates.md says")
+
+
 def render(registry: Registry, versions: dict[str, Component], registry_text: str,
            templates: Path = TEMPLATES) -> dict[str, str]:
     check_budget(registry)
     check_words(registry)
+    check_builds(registry, versions)
     fields = {
         "llama_swap_version": _component(versions, "llama-swap").version,
         "llamaswap_listen": LLAMASWAP_LISTEN,

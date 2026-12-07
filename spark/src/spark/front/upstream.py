@@ -52,7 +52,10 @@ from spark.gateproto import InflightSnapshot, ModelInflight
 
 # The llama-swap and the llama.cpp whose answers this module reads. test_tested_against.py fails once
 # stack/versions.yaml moves on without them: check the lines cited above against the new release, then move them.
-TESTED_AGAINST = {"llama-swap": "v257", "llama.cpp": "b11146"}
+TESTED_AGAINST = {"llama-swap": "v257", "llama.cpp": "b11146", "llama.cpp-qwen4": "b13005"}
+# llama.cpp-qwen4, Qwen4's own build (2026-12-06): b13005's tools/server/server-task.cpp, against b11146's, keeps
+# usage and timings, with the same keys, where usage.py reads them for chat, completions, responses and embeddings.
+# One change: an Anthropic /v1/messages answer now carries timings too, so a row there can take cache_n from them.
 # No read timeout: a prefill may send nothing for minutes. A connection is made, or a pooled one free, within 5 s,
 # and each write of a body to llama-swap within 60 s.
 TIMEOUT = httpx.Timeout(connect=5, read=None, write=60, pool=5)

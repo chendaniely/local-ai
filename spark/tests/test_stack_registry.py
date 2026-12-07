@@ -33,12 +33,23 @@ NATIVE_CTX = {
     # Qwen3-ASR's two, read from their headers on 2026-10-23 (architecture qwen3vl).
     ("ggml-org/Qwen3-ASR-1.7B-GGUF", "36a678687ba7d07a74ca70ccb0e36902e005fb80", "Qwen3-ASR-1.7B-Q8_0.gguf"): 65536,
     ("ggml-org/Qwen3-ASR-0.6B-GGUF", "928ab958557df9aa2ef1c93e0e83c7ad0933fae2", "Qwen3-ASR-0.6B-Q8_0.gguf"): 65536,
+    # Qwen4-35B-A3B's first shard, read from its header on 2026-12-06 by range requests on the resolve URL (architecture
+    # qwen4exp, nextn_predict_layers 1); the second shard, its n-gram table, holds one tensor and no context.
+    ("unsloth/Qwen4-35B-A3B-GGUF", "93903a4ac761af2b3f55e5f42e42a5264031f542",
+     "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"): 1048576,
 }
 # Qwen3.8-27B, the coder, was held at 163,840 by an exception here from its early swap on 2026-10-08 until render's
 # corrected budget check reached main the same day (Dan's decision), which let it run at all 262,144.
 # The exceptions, by name, each to its context and its twin at the full context over the same files: Qwen3-ASR at 32K,
 # which fits beside the coder, for when other work is running (Dan's decisions, 2026-10-23).
-BELOW_FULL = {"qwen3-asr-1.7b-32k": (32768, "qwen3-asr-1.7b-64k"), "qwen3-asr-0.6b-32k": (32768, "qwen3-asr-0.6b-64k")}
+# Qwen4 at its three sizes, with no twin at the full context: its native 1,048,576 tokens, about 68 GiB, don't fit
+# beside the always-loaded models (Dan's decisions, 2026-12-06), so None in a twin's place.
+BELOW_FULL = {"qwen3-asr-1.7b-32k": (32768, "qwen3-asr-1.7b-64k"), "qwen3-asr-0.6b-32k": (32768, "qwen3-asr-0.6b-64k"),
+              "qwen4-35b-a3b-256k": (262144, None), "qwen4-35b-a3b-384k": (393216, None),
+              "qwen4-35b-a3b-512k": (524288, None)}
+
+
+CAUSAL_VISION = {"qwen4-35b-a3b-256k", "qwen4-35b-a3b-384k", "qwen4-35b-a3b-512k"}
 
 
 def flag(args: tuple[str, ...], *spellings: str) -> int | None:
@@ -61,7 +72,10 @@ def test_vision_models_decode_a_whole_image_in_one_ubatch():
     # phone photo at the default 512 (2026-09-28). b11146 gives a gemma4v image up to 1120 tokens, so each vision
     # model pins its image budget, and a micro-batch that holds it. An audio projector's tokens decode causally, split
     # across batches (b11146's mtmd.cpp, mtmd_decode_use_non_causal: not Qwen3-ASR's qwen3a), so only chat models'.
-    vision = [m for m in load_registry(STACK_REGISTRY).models.values() if m.source.mmproj and m.capability == "chat"]
+    # Qwen4's projector, qwen3vl_merger, decodes an image causally, split across micro-batches (b13005's mtmd.cpp,
+    # mtmd_decode_use_non_causal, 2026-12-06), so its images need no such micro-batch.
+    vision = [m for m in load_registry(STACK_REGISTRY).models.values()
+              if m.source.mmproj and m.capability == "chat" and m.name not in CAUSAL_VISION]
     assert vision
     for model in vision:
         image_tokens = flag(model.args, "--image-max-tokens")
@@ -78,7 +92,8 @@ def test_every_llama_cpp_model_runs_at_its_full_context():
     for model in llama:
         if model.name in BELOW_FULL:
             ctx, twin = BELOW_FULL[model.name]
-            assert model.ctx == ctx and models[twin].source == model.source, model.name
+            assert model.ctx == ctx and (twin is None or models[twin].source == model.source), model.name
+            assert ctx < NATIVE_CTX[(model.source.repo, model.source.revision, model.source.file)], model.name
             continue
         assert model.ctx == NATIVE_CTX[(model.source.repo, model.source.revision, model.source.file)], model.name
 
@@ -184,6 +199,10 @@ def test_the_stack_registrys_labels_are_the_plans_words():
         "qwen3-asr-0.6b-32k": "Qwen3-ASR 0.6B at 32K",
         "qwen3-asr-0.6b-64k": "Qwen3-ASR 0.6B at 64K",
         "whisper-large-v3": "whisper large-v3",  # on demand, no role (Dan's decision, 2026-11-09; issue #35)
+        # Qwen4, on demand at three sizes, no role (Dan's decisions, 2026-12-06): spark-menu shows each by its label
+        "qwen4-35b-a3b-256k": "Qwen4 at 256K",
+        "qwen4-35b-a3b-384k": "Qwen4 at 384K",
+        "qwen4-35b-a3b-512k": "Qwen4 at 512K",
     }
     assert {name: m.used_by for name, m in models.items() if m.used_by} == {
         "qwen3.6-35b-a3b": "the web UI uses it for its background tasks"}  # Gemma's until 2026-11-09 (Dan's decision)

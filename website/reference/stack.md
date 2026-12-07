@@ -13,6 +13,7 @@ file, not this one.
 | gitleaks | 8.30.1 | mac, spark, ci | n/a | [docs](https://github.com/gitleaks/gitleaks) | [changelog](https://github.com/gitleaks/gitleaks/releases) | [advisories](https://github.com/gitleaks/gitleaks/security/advisories) |
 | llama-swap | v257 | spark | yes | [docs](https://github.com/mostlygeek/llama-swap) | [changelog](https://github.com/mostlygeek/llama-swap/releases) | — |
 | llama.cpp | b11146 | spark | yes | [docs](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) | [changelog](https://github.com/ggml-org/llama.cpp/releases) | [advisories](https://github.com/ggml-org/llama.cpp/security/advisories) |
+| llama.cpp-qwen4 | b13005 | spark | not yet | [docs](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) | [changelog](https://github.com/ggml-org/llama.cpp/releases) | [advisories](https://github.com/ggml-org/llama.cpp/security/advisories) |
 | nodejs | 22.23.3-1nodesource1 | spark | n/a | [docs](https://nodejs.org/docs/latest-v22.x/api/) | [changelog](https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V22.md) | [advisories](https://nodejs.org/en/blog/vulnerability) |
 | ntfy | v2.28.0 | synology | yes | [docs](https://docs.ntfy.sh/) | [changelog](https://github.com/binwiederhier/ntfy/releases) | [advisories](https://github.com/binwiederhier/ntfy/security/advisories) |
 | open-webui | v0.11.4 | spark | yes | [docs](https://docs.openwebui.com/) | [changelog](https://github.com/open-webui/open-webui/releases) | [advisories](https://github.com/open-webui/open-webui/security/advisories) |

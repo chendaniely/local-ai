@@ -95,6 +95,7 @@ flowchart TB
     vllm["vLLM, for NVFP4<br/>Phase 4"]:::planned
     fast["the fast coder: SGLang in Docker<br/>root's unit, a key of its own · Phase 4a"]:::planned
     flash["Flash-Next, llama.cpp<br/>loads after make-room · Phase 4a"]:::planned
+    qwen4["Qwen4-35B-A3B, on demand, 256K, 384K and 512K<br/>its own llama.cpp, b13005 · from 2026-12-12"]:::planned
     speech["the speech service, by hand · make speech<br/>Qwen3-ASR and its aligner in Docker<br/>a socket of Dan's, outside the gate"]
   end
 
@@ -144,6 +145,7 @@ flowchart TB
   swap -.-> vllm
   swap -. "start route designed in 4a" .-> fast
   swap -. "spark launch" .-> flash
+  swap -. "spark launch, with the gate's ticket" .-> qwen4
   brake -- "unloads through llama-swap" --> engines
   gate -. "Phase 5" .-> ntfy
   brake -. "its own alert, while the gate is down · Phase 5" .-> ntfy
@@ -160,6 +162,12 @@ box is as drawn until the next deploy.~~ Plan: the Revisions line of that date.)
 usage meter's counter, Task 44l, and drawn so since: until then the engines' label had Gemma always loaded and Qwen3.6
 on demand. The same deploy made the meter's three stores solid. spark-menu's usage section, and its two paths over SSH,
 stay dashed until Task U14 on the Mac.)*
+
+*(2026-12-06, Dan's decisions: Qwen4-35B-A3B joins the engines on demand, listed at three sizes, 256K, 384K and 512K
+tokens, since its native 1,048,576 doesn't fit beside the always-loaded models. It runs on a llama.cpp build of its
+own, b13005, beside the stack's b11146, which can't load it; the gate admits it as any other model. Committed on the
+`qwen4` branch and dashed until it deploys, no earlier than 2026-12-12, when that build is a week old and pinned. Plan:
+the Revisions line of that date.)*
 
 - **Everything on the Spark listens on 127.0.0.1**, except SSH and `tailscale serve`'s port 443.
   The tailnet's rules let my own devices reach the Spark on those two ports only, and ufw allows
