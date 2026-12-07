@@ -211,14 +211,17 @@ when that file was retired on 2026-09-23.
   `~/sglang/scratch`, with the boot log. Run once by hand, with llama-swap stopped, and measured on
   [Speed tests](website/reference/speed-tests.md) (on `phase-2a` until Phase 2a merges). Phase 4a
   builds it into the stack; until then the by-hand page's *Clean up* removes these. 591 GiB of disk
-  was left after (`df -h /`).
+  was left after (`df -h /`). *(It ran by hand from 2026-11-17 until 2026-12-06, when Dan stopped it
+  for Phase 2a's Task 41; recorded that day.)*
 - **Flash-Next's files** (2026-10-15), outside the stack, and nothing runs them: Qwen3.8-Flash-Next
   at `UD-IQ3_XXS` in three shards, its vision projector and its MTP head, in
   `~/scratch/models/qwen3.8-flash-next`, 82 GiB; and llama.cpp **b11330**'s `llama-server`, built in
   `~/scratch/llama.cpp-b11330` for MTP and not installed. Run by hand, with llama-swap stopped, and
   measured on [Speed tests](website/reference/speed-tests.md) (on `phase-2a` until Phase 2a merges).
   Phase 4a puts Flash-Next in the registry, which pulls its own copy; the by-hand page's *Clean up*
-  removes these.
+  removes these. *(Since 2026-11-17 also the re-upload's four shards at `084c631`, 77.9 GiB, beside the
+  old three, each checked against the repository's SHA-256 on 2026-12-06; the old ones go once the new
+  have run.)*
 - **The stack** (Phase 1, Tasks 12–13: deployed 2026-09-27, running since 2026-09-28). *(The units
   and ports below are Phase 1's, four units, llama-swap on 9100 and the engines from 5800, until
   2026-10-16: the cutover's note, at this bullet's end, has the current ones.)* Root runs its own
@@ -264,6 +267,9 @@ when that file was retired on 2026-09-23.
   2026-10-15, with Phase 2a's Task 37, from a `main` worktree: the box serves the coder at its full
   262,144 tokens. The footprints are 32, 8, 3 and 41 GiB, the coder's estimated and not yet
   measured. Pi's lists show the new window once `make clients` writes them again on the Mac.)*
+  *(Since 2026-12-06 the coder's file is Unsloth's Dynamic v3.1 re-upload, `acb953b`, deployed and
+  pulled that day; a cold load at its full context took 36.8 GiB by `MemAvailable`'s fall. The
+  `4ca7207` file stays in the cache.)*
   The app in `/opt/local-ai/app` was last synced on 2026-10-05, by a `make apply` of Dependabot's
   hatchling bump (16efba8), which also restarted the brake (recorded 2026-10-07). *(Synced again
   2026-10-15, by Task 37's `make apply` from a `main` worktree: `main`'s render, registry and
