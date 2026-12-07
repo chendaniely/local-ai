@@ -27,8 +27,11 @@ touched, each step confirmed in `MemAvailable`, never until failure.
 - **Memory came back without lag.** At each `make-room --all`, an engine's memory was back in `MemAvailable` by the
   reading at which `/running` dropped it, and Qwen3.6's while it was still stopping.
 - **Recorded,** by Dan's decision, as Task 41's Step 4 says: `stack/models.yaml`'s `allocatable_gib` is 98.25, where
-  it was the reported 102, with `allocatable_measured: true`, a lower bound. Committed on `phase-2a`, not yet deployed.
-  Once `make apply` deploys it, 54.25 GiB is free for a load beside the always-loaded models, not 56.
+  it was the reported 102, with `allocatable_measured: true`, a lower bound. ~~Committed on `phase-2a`, not yet
+  deployed.~~ **Deployed** by the Spark session at 10:15, with `make apply` from the `phase-2a` clone at `f96417f`,
+  which restarted the brake and the gate only; the always-loaded models stayed loaded. ~~Once `make apply` deploys
+  it,~~ 54.25 GiB is free for a load beside the always-loaded models, not 56: `spark status` reads the ceiling as
+  98.25 and binding. `make doctor`: 34 of 34, with ntfy's one WARN; `make apply-dry-run` has nothing to change.
 
 ---
 

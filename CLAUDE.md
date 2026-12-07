@@ -215,7 +215,7 @@ only when something was actually done or measured, same as `[adapted]` → `[ver
   about 34 GiB of it taken back from the page cache; the method never allocates until failure. The registry records
   it as Task 41's Step 4 says (Dan's decision, the same day), so it binds by 1.75 GiB: 54.25 GiB is free for a load
   beside the always-loaded models, not 56. A first run, stopped at the script's old floor of 24, reached 90.50 and
-  wasn't recorded. Live once `make apply` deploys it.)*
+  wasn't recorded. Deployed the same day; `spark status` reads the ceiling as 98.25 and binding.)*
 - **Only 1 TB of NVMe**, and weights, the HF cache and NGC container images all share it. That is
   single-digit large models on disk. Don't plan a model zoo; the plan keeps weights local and puts
   cold storage on the Synology in its backlog.
