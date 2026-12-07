@@ -83,6 +83,21 @@ def test_every_llama_cpp_model_runs_at_its_full_context():
         assert model.ctx == NATIVE_CTX[(model.source.repo, model.source.revision, model.source.file)], model.name
 
 
+def test_the_coder_is_qwen3_8_27b_by_route_a():
+    # Phase 2a's Task 42 (the early swap, Dan's decision of 2026-10-08; its pin acb953b since 2026-12-06): the coder role's
+    # model is Qwen3.8-27B's Unsloth GGUF, drafting with its own MTP layer, 8 context checkpoints and a 2 GiB prompt
+    # cache, at its full context (test_every_llama_cpp_model_runs_at_its_full_context). Qwen3.6-35B-A3B, the coder before
+    # it, came back on demand on 2026-10-16 and always loaded on 2026-11-09 (Dan's decisions), so it isn't the coder.
+    coders = [m for m in load_registry(STACK_REGISTRY).models.values() if "coder" in m.roles]
+    assert [m.name for m in coders] == ["qwen3.8-27b"]
+    coder = coders[0]
+    assert (coder.source.repo, coder.source.revision, coder.source.file) == (
+        "unsloth/Qwen3.8-27B-GGUF", "acb953b129cc8c4f412388eef58489503e5eabe8", "Qwen3.8-27B-UD-Q4_K_XL.gguf")
+    assert option(coder.args, "--spec-type") == "draft-mtp"
+    assert option(coder.args, "--ctx-checkpoints") == "8"
+    assert coder.cache_ram_mib == 2048 and coder.ctx == 262144 and coder.parallel == 1
+
+
 def test_an_embedding_model_pools_its_last_token_or_holds_its_whole_context_in_one_ubatch():
     # llama-server b11146 splits an input across micro-batches only when the model pools its last token (its KV cache
     # carries the rest: server-context.cpp, can_split). Otherwise an input longer than the micro-batch is refused, and
