@@ -171,7 +171,8 @@ models:
     # yet measured: weights ~16.4 GiB (the file); the KV cache ~17.0 at 68 KiB a token, 64 for its 16 attention layers
     # and 4 for its MTP layer; and ~7.5 for the rest: the compute and long-input buffers, its 2 GiB prompt cache and 8
     # context checkpoints of ~150 MiB (its 48 recurrent layers' state). ~41 in all, until a soak measures it. A cold
-    # load at 163,840 tokens took 30.6 GiB (2026-10-08); none at 262,144 is measured yet.
+    # load at 163,840 tokens took 30.6 GiB (2026-10-08); ~~none at 262,144 is measured yet~~ one at 262,144, of
+    # acb953b, took 36.8 GiB by MemAvailable's fall (2026-12-06, from the page cache the pull had just filled).
     # The revision is acb953b since 2026-11-16 (Dan's decision): Unsloth's Dynamic v3.1 re-upload of the same file,
     # committed 2026-11-11, 16.45 GiB to 4ca7207's 16.35. Its header differs only in 53 tensors' quantization types and
     # the imatrix's entry count; the context, the architecture, the layers and the MTP layer are the same, so the

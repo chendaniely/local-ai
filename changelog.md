@@ -8,6 +8,28 @@ records the *current* state; this records how it got there.
 
 ---
 
+## 2026-12-06 — The coder's new file, deployed; Flash-Next's new shards, checked
+
+**Deployed** by the Spark session, **on the Spark**, from the `phase-2a` clone at `890170c`, with `make apply` and then
+`make pull`, as the 2026-11-16 entry below planned (`make pull` reads the deployed registry, so it runs second). First
+Dan stopped the fast coder, which had run by hand since 2026-11-17, by its runbook's *Stop it*; that freed the box
+for Phase 2a's Task 41 too.
+- **What restarted:** the brake, the gate and llama-swap, at 23:09 by the Spark's clock. Nothing was in flight, so
+  `make apply` didn't wait, and the gate reloaded the three always-loaded models.
+- **The pull,** 23:09 to 23:35: only the coder's `Qwen3.8-27B-UD-Q4_K_XL.gguf` at `acb953b` came down, 17.66 GB by
+  the repository's size; every other file was already in the cache. The `4ca7207` file stays there for the way back.
+  476 GB of disk left (`df -h /`).
+- **Checked** by the Spark session afterwards: `make apply-dry-run` has nothing to change; `make doctor` 34 of 34,
+  with its one WARN, ntfy's. `spark load qwen3.8-27b` loaded the new file on b11146 in 6 s, from the page cache the
+  download had just filled, and `MemAvailable` fell 36.8 GiB: the coder's first cold load measured at its full
+  262,144 tokens. The registry's 41 is its most after admission, still unmeasured. `spark unload` followed.
+- **Flash-Next's four new shards** at `084c631` were already in `~/scratch/models/qwen3.8-flash-next/UD-IQ3_XXS/`,
+  dated 2026-11-17, a download not recorded until now. Each matches the repository's SHA-256 at that revision
+  (checked 2026-12-06), so nothing was downloaded. The old three stay until the new ones have run, as
+  [its runbook](website/how-to/qwen3.8-flash-next.md) says; whether they have run isn't recorded.
+
+---
+
 ## 2026-12-06 — Qwen4 committed on the `qwen4` branch, not yet on the box
 
 `stack/models.yaml` gains Qwen4-35B-A3B on demand at three sizes, `qwen4-35b-a3b-256k`, `-384k` and `-512k`, pinned
@@ -24,7 +46,8 @@ and `make pull` (about 34.6 GiB, both shards and the vision projector) put it on
 `stack/models.yaml` pins the coder, Qwen3.8-27B, at `acb953b`: Unsloth's Dynamic v3.1 re-upload of
 `Qwen3.8-27B-UD-Q4_K_XL.gguf`, committed 2026-11-11, 16.45 GiB to `4ca7207`'s 16.35. Its header, read by a range request,
 has the same context (262,144), architecture and MTP layer ([the plan's Revisions](website/design/plan.md#revisions)).
-Nothing on the box has changed yet: `make pull` and `make apply` wait for the seven-day rule, until 2026-11-18.
+~~Nothing on the box has changed yet: `make pull` and `make apply` wait for the seven-day rule, until 2026-11-18.~~
+*(Deployed 2026-12-06, and Flash-Next's shards found already downloaded: the entry above.)*
 - **Flash-Next**, run by hand, moves to Unsloth's re-upload of `UD-IQ3_XXS` (2026-11-04), pinned at `084c631`: four
   shards, 77.9 GiB. Its start script names the new first shard, so it won't start until Dan has downloaded them, as
   [its runbook](website/how-to/qwen3.8-flash-next.md)'s step 1 does; the old three stay until the new ones have run.

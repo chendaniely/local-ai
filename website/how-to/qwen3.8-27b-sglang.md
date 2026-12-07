@@ -173,6 +173,13 @@ Ctrl-C where the tunnel runs.
 - **It boots slowly.** hasso5703 measured 5–9 minutes from start to the first answer. *(Here,
   2026-10-14: about 3 minutes from start to ready, by its boot log, with the stack stopped:
   [Speed tests](../reference/speed-tests.md).)*
+- **Long thinking needs `max_tokens` above 60,000.** `max_tokens` counts the thinking, and the
+  server's own limit, 262,144, is far above it, so the client's is the one that ends a reply. On
+  2026-12-02 a class-notes run, a prompt of about 31,000 tokens at the default effort, `xhigh`,
+  thought through all of its 60,000 and stopped with `finish_reason: length` after about 48
+  minutes; an earlier lecture's used 57,254 (issue #60). With one request at a time, a run like
+  that holds the coder for its whole length. Give a long job room (class-notes now asks for
+  120,000), or a lower effort.
 
 ## The budget
 
