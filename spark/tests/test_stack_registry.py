@@ -262,9 +262,11 @@ def test_the_memory_lines_are_dans_of_2026_11_09():
         return free_for_a_load(available=registry.budget.idle_available_gib - committed - outside, reserve=17, owed=0,
                                ceiling=registry.budget.allocatable_gib, committed=committed, starting=0, held=0)
 
-    assert free(committed=residents) == 56  # beside the always-loaded models
+    # Beside the always-loaded models: 56 by the reserve, but 54.25 since the ceiling was measured, 2026-12-07, at least
+    # 98.25 (Task 41; Dan's decision to record it as its Step 4 says, which binds by 1.75).
+    assert free(committed=residents) == 54.25
     coder = residents + models["qwen3.8-27b"].footprint_gib
-    assert free(committed=coder) == 15  # and the coder: all four fit
+    assert free(committed=coder) == 13.25  # and the coder, 15 by the reserve: all four fit
     assert free(committed=residents, outside=45) == 11  # beside SGLang: the 1.7B at 64K only just
     for model in asr:
         assert model.footprint_gib <= free(committed=coder), model.name
@@ -274,7 +276,8 @@ def test_the_memory_lines_are_dans_of_2026_11_09():
 def test_the_budget_records_idle_memavailable():
     budget = load_registry(STACK_REGISTRY).budget
     assert budget.idle_available_gib == 117
-    assert budget.allocatable_measured is False
+    # Task 41's measurement, 2026-12-07: at least 98.25, a lower bound, the run having stopped at the stack's reserve.
+    assert (budget.allocatable_gib, budget.allocatable_measured) == (98.25, True)
 
 
 def test_the_example_key_list_loads_and_names_no_real_key():

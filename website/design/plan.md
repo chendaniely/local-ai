@@ -558,7 +558,8 @@ under *Visibility and notifications*; and `make apply`'s wait is under *Deploy w
 
 1. **Admission happens where engines start.** `spark-launch` asks the gate; a model fits when
    `footprint.peak ≤ available − reserve − pending`, where *available* is `MemAvailable` capped by
-   the CUDA-allocatable ceiling (reported near 102 GiB; to be measured). One load at a time; caches
+   the CUDA-allocatable ceiling (~~reported near 102 GiB; to be measured~~ at least 98.25 GiB, measured
+   2026-12-07: rule 9). One load at a time; caches
    are dropped (local filesystems, with a deadline) before loading. *(Corrected 2026-10-07, Dan's
    design for Phase 2a, and revised the same day after the council: admission happens before a
    request reaches llama-swap. The front asks the gate, which admits on rule 9's formula, one load
@@ -745,7 +746,7 @@ under *Visibility and notifications*; and `make apply`'s wait is under *Deploy w
    summed every model's footprint against `allocatable − reserve` (102 − 24 = 78), which counted
    the reserve twice: it kept the reserve free under the CUDA ceiling, which is itself about 15 GiB
    below idle `MemAvailable` on this box (117 GiB), and then the launch check kept it free again at
-   each load. With Phase 2a's coder the set comes to about ~~81~~ 84 GiB of the 102, and the
+   each load. *(Measured 2026-12-07: at least 98.25 GiB, about 19 below; rule 9's notes.)* With Phase 2a's coder the set comes to about ~~81~~ 84 GiB of the 102, and the
    residents, 43, plus the reserve fit under both. *(From the next deploy, Dan's decision of
    2026-11-09: 85 and 44; Revisions.)* ~~**The reserve goes from 24 to 22 GiB.**~~ It
    has to exceed the brake line, 20, which the registry enforces, so that a fresh load never trips
@@ -786,6 +787,11 @@ under *Visibility and notifications*; and `make apply`'s wait is under *Deploy w
      grow: the residents load cold at 33.5 GiB against footprints of 43, so 9.5 GiB is still to come
      (the council's reliability review). *committed* is the loaded models' footprints; the ceiling
      term binds only if the measured ceiling comes in below idle `MemAvailable` less the reserve.
+     *(2026-12-07, Phase 2a's Task 41: it does, by 1.75 GiB. The ceiling measured at least 98.25 GiB,
+     against 117 − 17 = 100; the registry records it, by Dan's decision the same day, so 54.25 GiB is
+     free for a load beside the always-loaded models, not 56. The gap is CUDA's own context and
+     overhead, about 0.8 GiB, and idle `MemAvailable` read at 116.2 that day, not the registry's 117,
+     not a limit CUDA showed.)*
      *starting* is the footprint of any model `/running` shows starting: none, while the gate loads
      one at a time and no load is under way, but a model left starting across a gate restart counts.
      *held* is make-room's hold (rule 4), which a request with Dan's keys doesn't count, since he
@@ -823,7 +829,8 @@ under *Visibility and notifications*; and `make apply`'s wait is under *Deploy w
      leave memory under the warn line, 28 GiB *(21 from the next deploy, Dan's decision of
      2026-11-09)*. With Phase 2a's coder at ~41, the set comes to ~84 of
      the 102; the coder, the residents and the reserve to 108 of the 117; and everything loaded
-     would leave about 33, 5 GiB above the warn line.
+     would leave about 33, 5 GiB above the warn line. *(The ceiling measured at least 98.25 on
+     2026-12-07, Task 41: the set, 85 since 2026-11-09, fits within it.)*
    - **The reserve stays ≥24 GiB,** above the brake line, 20, which the registry enforces, so that
      a fresh load never trips the brake. *(2026-11-09, Dan's decision, which replaces this one; his
      words and the options are in Revisions: from the next deploy the reserve is 17 and the brake's
@@ -839,7 +846,11 @@ under *Visibility and notifications*; and `make apply`'s wait is under *Deploy w
      since earlyoom can't see CUDA's allocations. The drills lower memory with one hog sized from
      `MemAvailable` at the time, never a fixed size, at the same pace.)* If it gets there, the
      ceiling is recorded as at least that, and admission needs no CUDA term. Nothing is installed
-     for it, and the registry follows the measurement. If the ceiling or the soak comes in under the
+     for it, and the registry follows the measurement. *(2026-12-07, Phase 2a's Task 41: it got there,
+     at least 98.25 GiB, stopped at the reserve, 17, and about 34 GiB of it came out of the page
+     cache. Dan's decision the same day: the registry records it, and the CUDA term stays, binding by
+     1.75 GiB, above. A first run, stopped at the script's floor of 24 GiB, which the reserve had
+     left behind on 2026-11-09, reached 90.50 and wasn't recorded: Task 41 has both.)* If the ceiling or the soak comes in under the
      set, what gives is Dan's to choose: the old coder, whose files are kept, or his full-context,
      f16 rule.
 
@@ -2062,7 +2073,7 @@ council, with Dan's fourteen decisions (Revisions).*
   coder, and pi completes a task with it from the Mac and from tmux as `agent`**; the soak has
   measured every footprint, the coder's included, and the registry holds the numbers; the
   CUDA-allocatable ceiling is measured (recorded as *at least* the figure it reaches when the method
-  stops at the reserve: Dan's decision, 2026-10-07); the brake's timings, `MemAvailable`'s lag, swap
+  stops at the reserve: Dan's decision, 2026-10-07; *done 2026-12-07, Task 41: at least 98.25 GiB*); the brake's timings, `MemAvailable`'s lag, swap
   (down to 24 GiB available) and
   earlyoom's order are recorded; and route A's decode, time to first token and prefill are recorded
   against ~~Phase 5's~~ Phase 4's table. *(2026-10-14, Dan's decision: ntfy optional, moving with
@@ -3000,8 +3011,9 @@ Each item gets its own design pass when its turn comes.
   Parakeet quality on whisper.cpp; NeMo boosting and pyannote on aarch64; that Open WebUI's embedding and speech-to-text
   base URLs are set explicitly (unset, they fall back to OpenAI's); pi's crash range; ~~the tailnet's route home~~ (resolved 2026-09-24: none, by choice; see
   Revisions; corrected 2026-11-11: a route to the whole home LAN, which Dan keeps); the
-  UEFI AC-restore setting; Btrfs for immutable snapshots; the CUDA-allocatable ceiling (Phase 2a
-  measures it, carefully, and the registry follows: rule 9; added 2026-10-07); from Phase 2a's
+  UEFI AC-restore setting; Btrfs for immutable snapshots; ~~the CUDA-allocatable ceiling (Phase 2a
+  measures it, carefully, and the registry follows: rule 9; added 2026-10-07)~~ (resolved 2026-12-07,
+  Phase 2a's Task 41: at least 98.25 GiB, a lower bound; rule 9 and Revisions); from Phase 2a's
   council (2026-10-07), each checked in 2a: that `OnFailure=` fires on a crash that `Restart=`
   recovers (systemd 255's man page says so), ~~that `NoNewPrivileges=` lets CUDA start from a cold
   boot~~ (verified 2026-10-16, at Phase 2a's Task 39: after a power cycle, the three engines started
@@ -4852,7 +4864,8 @@ vid2sub's `phase-2` the same day, at `cb29cf8`, not yet on its `main`*) and in t
   sparse-attention layers of 40 and an MTP layer. At ~69 GiB by arithmetic its full context doesn't fit beside the
   always-loaded models, so it is listed three times over one set of files, as Qwen3-ASR is, each asked for by name:
   `qwen4-35b-a3b-256k` (~48 GiB), `-384k` (~52) and `-512k` (~55), each within the 56 left beside them with the
-  reserve kept; none fits beside the coder. b11146 can't load it (its merged tensors arrived in b11886, its tokenizer
+  reserve kept *(since the next line's measured ceiling, 54.25 is left there: the first two still fit, and `-512k`
+  loads only after make-room)*; none fits beside the coder. b11146 can't load it (its merged tensors arrived in b11886, its tokenizer
   in b12969), so a model may now name its own llama.cpp build (`build:` in the registry, a `llama.cpp-<what it's for>`
   component in `stack/versions.yaml`): Qwen4 runs b13005 (2026-12-05, the first with its MTP fix) beside the stack's
   b11146, which every other model keeps. The seven-day rule still holds for the build: pinned and installed on
@@ -4861,6 +4874,20 @@ vid2sub's `phase-2` the same day, at `cb29cf8`, not yet on its `main`*) and in t
   rule's one exception (Dan's decision the same day: Qwen's own benchmarks put it above the coder; [the meter's
   decisions](usage-meter-qa.md)). Built on the `qwen4` branch, not deployed; from 2026-12-12 it merges into
   `phase-2a`, deploys, and its first load and speed go to [the speed tests](../reference/speed-tests.md).
+- **2026-12-07** — Phase 2a's Task 41 measured the CUDA-allocatable ceiling, and the open item is resolved.
+  - **The first run** stopped at the script's own floor, 24 GiB, at 90.50 GiB. That floor had been the reserve until
+    2026-11-09. Recorded, it would have bound 9.5 GiB under idle `MemAvailable` less today's reserve.
+  - **Dan's decision: rerun down to the reserve, 17.** The script's least `--reserve` is now the registry's own.
+  - **The rerun** gave every step down to the reserve: at least 98.25 GiB, about 34 GiB of it taken back from the page
+    cache, with no CUDA error.
+  - **Dan's decision: record it as Task 41's Step 4 says.** The registry holds `allocatable_gib: 98.25`, measured, a
+    lower bound. The CUDA term in rule 9 stays, and binds by 1.75 GiB: 54.25 GiB is free for a load beside the
+    always-loaded models, not 56. That is CUDA's own ~0.8 GiB and idle `MemAvailable` at 116.2 that day, not a limit
+    CUDA showed.
+  - **Phase 2a's set still passes.** The coder needs 41, and 13.25 is left beside it for the Qwen3-ASR models, which
+    need at most 11.
+  - **On the `qwen4` branch,** Qwen4's 512K size, estimated at 55, no longer fits beside the always-loaded models. Its
+    entry becomes one that loads only after make-room, until 2026-12-12's deploy measures it.
 
 ## Sources
 

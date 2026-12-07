@@ -8,6 +8,30 @@ records the *current* state; this records how it got there.
 
 ---
 
+## 2026-12-07 — The CUDA-allocatable ceiling, measured: at least 98.25 GiB
+
+Phase 2a's Task 41, run by Dan **on the Spark**, from the `phase-2a` clone, with `spark make-room --all` clearing and
+holding the box, and `spark make-room --done` reloading the three always-loaded models afterwards. Nothing was
+installed or changed on the box. `stack/measure/cuda_ceiling.py` asked CUDA for 0.25 GiB every 2.5 s, every page
+touched, each step confirmed in `MemAvailable`, never until failure.
+- **The first run,** 00:51 to 01:07, stopped at the script's own floor, 24 GiB, exit 0, with 90.50 GiB from CUDA.
+  Recorded, that would have bound 9.5 GiB under idle `MemAvailable` less the reserve, 17, so it wasn't recorded.
+  Dan's decision: rerun down to the reserve. `3137695` lets the script go that low.
+- **The rerun,** 08:26 to 08:43, with `--reserve 17`, stopped at the reserve, exit 0. CUDA gave 98.25 GiB in 393
+  steps, while `MemAvailable` fell 98.81, from 115.97. About 34 GiB of it came out of the page cache: CUDA's own count
+  of free memory stayed under about 4 GiB for the last ~140 steps, and near 2 for the last 75, with no CUDA
+  error.
+- **Neither run made the brake act.** The rerun passed the warn line once: the gate's `memory_warning`, 08:42, and
+  the brake's one warning line, at 21.0 GiB. The brake held nothing and unloaded nothing, and earlyoom acted on
+  nothing. Swap use rose about 0.2 GiB between earlyoom's hourly lines either side of the rerun.
+- **Memory came back without lag.** At each `make-room --all`, an engine's memory was back in `MemAvailable` by the
+  reading at which `/running` dropped it, and Qwen3.6's while it was still stopping.
+- **Recorded,** by Dan's decision, as Task 41's Step 4 says: `stack/models.yaml`'s `allocatable_gib` is 98.25, where
+  it was the reported 102, with `allocatable_measured: true`, a lower bound. Committed on `phase-2a`, not yet deployed.
+  Once `make apply` deploys it, 54.25 GiB is free for a load beside the always-loaded models, not 56.
+
+---
+
 ## 2026-12-06 — The coder's new file, deployed; Flash-Next's new shards, checked
 
 **Deployed** by the Spark session, **on the Spark**, from the `phase-2a` clone at `890170c`, with `make apply` and then

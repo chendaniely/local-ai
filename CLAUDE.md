@@ -176,7 +176,7 @@ only when something was actually done or measured, same as `[adapted]` → `[ver
   reports `[N/A]` for memory.
 - **~121 GiB unified memory total**, ~105–110 GiB usable for weights + KV cache. Models over ~110 GB
   do not fit at all. 128 GB is soldered — it is a permanent ceiling, not an upgrade path. The plan
-  budgets against the CUDA-allocatable ceiling instead (reported near 102 GiB; to be measured) and
+  budgets against the CUDA-allocatable ceiling instead (~~reported near 102 GiB; to be measured~~ at least 98.25 GiB, measured 2026-12-07; the last note below) and
   keeps ~~≥24 GiB~~ ≥17 GiB (~~from the next deploy~~ since 2026-11-12's deploy; the last note below) free on admission. *(Phase 2a's design, 2026-10-07, approved by Dan the same day:
   the plan's rule 9. Render's half is built on the `phase-2a` branch (2026-10-07): `spark render`
   refuses always-loaded models that don't fit idle `MemAvailable` less the reserve and, since Task
@@ -210,6 +210,12 @@ only when something was actually done or measured, same as `[adapted]` → `[ver
   model then fits beside SGLang. These lines are unmeasured until Tasks 45 and 47.)*
   *(Deployed 2026-11-12, with the usage meter's counter, Task 44l: `make status` reads the brake's line as 14 and
   the reserve as 17.)*
+  *(2026-12-07, Phase 2a's Task 41: the ceiling is measured, **at least 98.25 GiB**, a lower bound. Asked for
+  0.25 GiB steps, every page touched, CUDA gave every one until `MemAvailable` was within a step of the reserve, 17,
+  about 34 GiB of it taken back from the page cache; the method never allocates until failure. The registry records
+  it as Task 41's Step 4 says (Dan's decision, the same day), so it binds by 1.75 GiB: 54.25 GiB is free for a load
+  beside the always-loaded models, not 56. A first run, stopped at the script's old floor of 24, reached 90.50 and
+  wasn't recorded. Live once `make apply` deploys it.)*
 - **Only 1 TB of NVMe**, and weights, the HF cache and NGC container images all share it. That is
   single-digit large models on disk. Don't plan a model zoo; the plan keeps weights local and puts
   cold storage on the Synology in its backlog.

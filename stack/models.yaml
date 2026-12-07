@@ -27,8 +27,15 @@
 # make-room's list; and an on-demand model that loads only after make-room frees room for it sets needs_room, and
 # render checks it against idle MemAvailable less the reserve, within the ceiling, not beside the always-loaded ones.
 budget:
-  allocatable_gib: 102   # CUDA-allocatable ceiling — reported, not yet measured on this box
-  allocatable_measured: false  # true once the ceiling above is measured on this box (plan.md, rule 9)
+  # The CUDA-allocatable ceiling: at least 98.25 GiB, a lower bound, measured on 2026-12-07 by Phase 2a's Task 41 (the
+  # reported 102 until then). stack/measure/cuda_ceiling.py, run with --reserve 17 on a cleared box, asked CUDA for
+  # 0.25 GiB steps, every page touched, until MemAvailable was within a step of the stack's reserve, and CUDA gave every
+  # one: 393 steps, about 34 GiB of them taken back from the page cache. It never allocates until failure, so whatever
+  # lies above is unmeasured. Recorded as Task 41's Step 4 says (Dan's decision, 2026-12-07), it binds by 1.75 GiB
+  # beside the residents, 98.25 − 44 = 54.25 against the reserve's 117 − 44 − 17 = 56, and with nothing loaded, 98.25
+  # against 100: CUDA's own context and overhead, about 0.8 GiB, and idle MemAvailable read at 116.2 that day.
+  allocatable_gib: 98.25
+  allocatable_measured: true  # measured on this box: a lower bound, since the method stops at the reserve (rule 9)
   # 24 until 2026-11-09, when Dan's decision replaced his of 2026-10-07 to keep 24 until 2a had measured the footprints:
   # "yes the machine has been stable so far. let's drop down the reserve RAM to 15GB". The registry refuses a reserve at
   # or under the brake's line, so he chose 17, 14 and 21 from three options (15, 13 and 19, or keep 24, 20 and 28), so
@@ -165,7 +172,8 @@ models:
     # it fits beside the residents with the reserve kept, 41 of 117 − 43 − 24 = 50. Until then the registry held it at
     # 163,840, with a footprint of 35, because Phase 1's check summed every listed model against allocatable − reserve,
     # 78 GiB. (Since 2026-11-09, Dan's decisions, with Qwen3.6 always loaded in Gemma's place and the reserve at 17, the
-    # residents are 44 GiB: the set comes to 85, and it fits with 41 of 117 − 44 − 17 = 56.)
+    # residents are 44 GiB: the set comes to 85, and it fits with 41 of 117 − 44 − 17 = 56. Since the ceiling was
+    # measured, 2026-12-07, at least 98.25, the room beside the residents is 98.25 − 44 = 54.25, and it still fits.)
     # Qwen3.6-35B-A3B, the coder before it, left the registry when it came; its files stay on disk.
     # Footprint, at its most after admission, estimated from the file's header (Phase 2a's council, 2026-10-07) and not
     # yet measured: weights ~16.4 GiB (the file); the KV cache ~17.0 at 68 KiB a token, 64 for its 16 attention layers
@@ -328,7 +336,8 @@ models:
   # qwen3-asr-1.7b-64k until the coder unloads. (Since 2026-11-09, Dan's decisions, with Qwen3.6 always loaded in
   # Gemma's place and the reserve at 17, the residents are 44 GiB and 15 are left beside the coder, so all four fit with
   # it, 7, 11, 6 and 9. Beside SGLang, about 45 GiB outside the stack, 11 are left: all four fit there too, the 1.7B at
-  # 64K only just.)
+  # 64K only just. Since the ceiling was measured, 2026-12-07, at least 98.25, 13.25 are left beside the coder, 98.25 −
+  # 44 − 41: all four still fit with it.)
   qwen3-asr-1.7b-32k:
     label: Qwen3-ASR 1.7B at 32K
     capability: transcription
