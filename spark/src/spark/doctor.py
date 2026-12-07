@@ -1010,13 +1010,49 @@ def llama_swap_binary(version: str) -> Path:
     return Path(render.DEPLOY, "bin/llama-swap", version, "llama-swap")
 
 
+def _own_builds(probe: Probe, registry: Registry, pins: dict[str, str], wrong: list[str], moves: str) -> str:
+    """Check each llama.cpp build the registry's models name beside the engines table's (Qwen4's, Dan's decision,
+    2026-12-06) as version_drift checks the table's: pinned by a llama.cpp component of the repo's stack/versions.yaml,
+    and its llama-server naming it, or present in its folder when memory is too low to start one. Appends each problem
+    to `wrong`, and returns what the passing line adds: ", and b13005 for <the models>"."""
+    builds: dict[str, list[str]] = {}
+    for model in registry.models.values():
+        if model.build is not None:
+            builds.setdefault(model.build, []).append(model.name)
+    pinned = {version for component, version in pins.items()
+              if component == "llama.cpp" or component.startswith("llama.cpp-")}
+    low = _low_memory(probe, registry) if builds else None
+    also = ""
+    for build, names in builds.items():
+        who = _and(names)
+        server = registry.binary(registry.models[names[0]])
+        if build not in pinned:
+            wrong.append(f"{who} name{'s' if len(names) == 1 else ''} llama.cpp build {build}, which no llama.cpp "
+                         "component of stack/versions.yaml names: `make apply` deploys the repo's registry")
+        elif low is not None:
+            if (probe.entry(Path(server)) or ("", "", 0, ""))[3] != "file":
+                wrong.append(f"{server} is missing, or out of your account's reach: website/how-to/updates.md "
+                             "installs it")
+            also += f", and {build} for {who} (by its folder: --version not run, {low})"
+        else:
+            code, out, err = probe.run([server, "--version"])
+            said = LLAMA_SERVER_SAYS.search(f"{out}\n{err}")
+            if code != 0 or said is None:
+                wrong.append(f"{server} --version didn't run, or named no build: website/how-to/updates.md installs it")
+            elif f"b{said.group(1)}" != build:
+                wrong.append(f"{server} --version names b{said.group(1)}, not {build}, the build {who} "
+                             f"name{'s' if len(names) == 1 else ''}: {moves}")
+            also += f", and {build} for {who}"
+    return also
+
+
 def version_drift(probe: Probe, registry: Registry | None, problem: str | None) -> Check:
     """The deployed components are the ones the repo pins: llama-swap's binary names its version, llama-server its
     build (b11146 reads as `build 11146`), whisper-server is the binary under its version's folder, as the registry
     names it, and the deployed app's uvicorn is the lock's. Each mismatch is named. `llama-server --version` starts
     CUDA (about 0.3 s and 330 MB, seen 2026-10-15), so with memory under the warn line, or unreadable, it isn't run, and
     the build is read from the registry's folder for it, as whisper-server's is, and the line says so (Task 33's
-    review, I1)."""
+    review, I1). A model's own llama.cpp build is checked the same way (_own_builds; Qwen4's, 2026-12-06)."""
     name = "version drift"
     if registry is None:
         return Check(name, False, f"can't load the deployed registry: {problem} — `make apply`")
@@ -1046,6 +1082,7 @@ def version_drift(probe: Probe, registry: Registry | None, problem: str | None) 
             wrong.append(f"{server} --version didn't run, or named no build: website/how-to/updates.md installs it")
         elif f"b{build.group(1)}" != pins["llama.cpp"]:
             wrong.append(f"llama-server --version names b{build.group(1)}, not {pins['llama.cpp']}: {moves}")
+    also = _own_builds(probe, registry, pins, wrong, moves)
     whisper = registry.engines.get("whisper.cpp")
     if whisper is not None:
         if Path(whisper).parent.name != pins["whisper.cpp"]:
@@ -1062,9 +1099,9 @@ def version_drift(probe: Probe, registry: Registry | None, problem: str | None) 
                      "`make apply` syncs it")
     if wrong:
         return Check(name, False, "; ".join(wrong))
-    return Check(name, True, f"llama-swap {pins['llama-swap']}, llama-server {pins['llama.cpp']}{by_folder}, whisper-server under "
-                             f"{pins['whisper.cpp']} and uvicorn {pins['uvicorn']}, as stack/versions.yaml and the "
-                             "lock pin them")
+    return Check(name, True, f"llama-swap {pins['llama-swap']}, llama-server {pins['llama.cpp']}{by_folder}{also}, "
+                             f"whisper-server under {pins['whisper.cpp']} and uvicorn {pins['uvicorn']}, as "
+                             "stack/versions.yaml and the lock pin them")
 
 
 def llama_swap_config(probe: Probe) -> Check:

@@ -23,3 +23,9 @@ models:              # tier: a key of prices.yaml, or none; factor: optional, de
   qwen3-asr-1.7b-64k: {tier: gpt-4o-mini-transcribe}
   qwen3-asr-0.6b-32k: {tier: gpt-4o-mini-transcribe}
   qwen3-asr-0.6b-64k: {tier: gpt-4o-mini-transcribe}
+  # Qwen4 at its three sizes: Sonnet, the size rule's one exception (Dan's decision, 2026-12-06). By the rule its 3B
+  # active would make it Haiku, but Qwen's own benchmarks put it above the coder and level with Flash-Next, both
+  # Sonnet: its 20B n-gram table adds what it knows without adding active parameters.
+  qwen4-35b-a3b-256k: {tier: sonnet}
+  qwen4-35b-a3b-384k: {tier: sonnet}
+  qwen4-35b-a3b-512k: {tier: sonnet}

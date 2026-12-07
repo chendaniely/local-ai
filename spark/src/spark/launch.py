@@ -126,7 +126,7 @@ def _not_downloaded(model: Model, hf_home: str) -> str | None:
     where render points the engine (render.model_path, under `hf_home` in place of render's HF_HOME), must be a regular
     file once its link into the cache's blobs is followed: an interrupted download leaves a link to nothing."""
     missing = []
-    for file in filter(None, (model.source.file, model.source.mmproj)):
+    for file in model.source.files():  # a split GGUF's every shard, and the projector
         path = Path(hf_home) / Path(model_path(model.source, file)).relative_to(HF_HOME)
         try:
             if stat.S_ISREG(os.stat(path).st_mode):

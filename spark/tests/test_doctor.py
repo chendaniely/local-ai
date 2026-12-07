@@ -1251,6 +1251,60 @@ def test_version_drift_names_the_component():
                                                 "reach: website/how-to/updates.md installs it"}
 
 
+def test_version_drift_checks_each_models_own_build():
+    # Qwen4's llama.cpp build beside the stack's (Dan's decision, 2026-12-06): each build the registry's models name
+    # is checked as the table's is, its llama-server naming the build, or by its folder when memory is low. b12345 is
+    # a stand-in no real stack/versions.yaml pins. Names come in the registry's order.
+    registry = dataclasses.replace(REG, models={**REG.models, **{
+        name: dataclasses.replace(REG.models[name], build="b12345") for name in ("coder", "embed")}})
+    server = "/opt/local-ai/bin/llama.cpp/b12345/llama-server"
+    pinned = ("  llama.cpp-test:\n    version: b12345\n    where: [spark]\n    pin: null\n    deployed: false\n"
+              "    docs: https://example.org/\n    changelog: https://example.org/releases\n")
+
+    def probe_with(pin=True, mem=100.0):
+        probe = FakeProbe()
+        probe.mem = mem
+        if pin:
+            probe.texts[doctor.VERSIONS] = probe.read(doctor.VERSIONS) + pinned
+        probe.commands[(server, "--version")] = (0, "", LLAMA_SERVER_SAYS.replace("build 11146", "build 12345"))
+        return probe
+
+    probe = probe_with()
+    assert detail(probe, "version drift", registry=registry) == (
+        True, f"llama-swap {PINS['llama-swap']}, llama-server {PINS['llama.cpp']}, and b12345 for embed and coder, "
+              f"whisper-server under {PINS['whisper.cpp']} and uvicorn {LOCKED_UVICORN}, as stack/versions.yaml and "
+              "the lock pin them")
+    assert (server, "--version") in probe.ran
+    probe.commands[(server, "--version")] = (0, "", LLAMA_SERVER_SAYS.replace("build 11146", "build 12344"))
+    assert failures(probe, registry=registry) == {"version drift": (
+        f"{server} --version names b12344, not b12345, the build embed and coder name: website/how-to/updates.md "
+        "moves it")}
+    del probe.commands[(server, "--version")]
+    assert failures(probe, registry=registry) == {"version drift": (
+        f"{server} --version didn't run, or named no build: website/how-to/updates.md installs it")}
+    # A build no llama.cpp component of the repo's versions file names: the deployed registry isn't the repo's. A
+    # component of another name at the same version doesn't count.
+    expected = {"version drift": ("embed and coder name llama.cpp build b12345, which no llama.cpp component of "
+                                  "stack/versions.yaml names: `make apply` deploys the repo's registry")}
+    assert failures(probe_with(pin=False), registry=registry) == expected
+    other = probe_with(pin=False)
+    other.texts[doctor.VERSIONS] = other.read(doctor.VERSIONS) + pinned.replace("llama.cpp-test", "open-thing")
+    assert failures(other, registry=registry) == expected
+    one = dataclasses.replace(REG, models={**REG.models,
+                                           "coder": dataclasses.replace(REG.models["coder"], build="b12345")})
+    assert failures(probe_with(pin=False), registry=one)["version drift"].startswith(
+        "coder names llama.cpp build b12345, which no llama.cpp component")
+    # With memory low, by its folder: the binary must be there, and --version isn't run.
+    probe = probe_with(mem=20.04)
+    probe.entries[Path(server)] = ("chendaniely", "chendaniely", 0o755, "file")
+    ok, said = detail(probe, "version drift", registry=registry)
+    assert ok and ", and b12345 for embed and coder (by its folder: --version not run, 20.0 GiB available" in said
+    assert (server, "--version") not in probe.ran
+    del probe.entries[Path(server)]
+    assert failures(probe, registry=registry)["version drift"] == (
+        f"{server} is missing, or out of your account's reach: website/how-to/updates.md installs it")
+
+
 def test_the_deployed_config_is_checked_against_v257s_schema():
     assert detail(FakeProbe(), "llama-swap config") == (
         True, f"{doctor.DEPLOYED_CONFIG} passes llama-swap {PINS['llama-swap']}'s schema")

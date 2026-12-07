@@ -1,3 +1,4 @@
+import dataclasses
 import io
 import logging
 import re
@@ -40,6 +41,17 @@ def test_pull_fetches_every_file_at_its_pinned_revision(tmp_path):
     assert pull(REG, download=fake, hf_home=str(tmp_path), log=lambda m: None) == 0
     hub = f"{tmp_path}/hub"
     assert calls == [{"repo_id": repo, "filename": file, "revision": rev, "cache_dir": hub} for _, repo, file, rev in FIVE]
+
+
+def test_pull_fetches_every_shard_of_a_split_gguf(tmp_path):
+    # Qwen4's two shards (2026-12-06): the first is the registry's file, and the rest come with it.
+    coder = REG.models["coder"]
+    split = dataclasses.replace(coder, source=dataclasses.replace(coder.source, file="Q4/coder-00001-of-00002.gguf"))
+    registry = dataclasses.replace(REG, models={"coder": split})
+    calls = []
+    assert pull(registry, download=lambda **kw: calls.append(kw["filename"]) or "/cache/x", hf_home=str(tmp_path),
+                log=lambda m: None) == 0
+    assert calls == ["Q4/coder-00001-of-00002.gguf", "Q4/coder-00002-of-00002.gguf"]
 
 
 def test_the_pull_no_longer_makes_whispers_tmp_dir(tmp_path):

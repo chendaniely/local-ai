@@ -2589,3 +2589,22 @@ def test_a_failed_syncs_own_lines_are_shown_escaped(box):
     code, lines, _ = box.apply()
     assert code == 1 and "error: \\x1b[31mno wheel\\x1b[0m for that platform" in lines
     assert not any("DEBUG" in line for line in lines)
+
+
+def test_apply_refuses_a_models_own_build_that_isnt_installed(tmp_path):
+    # Qwen4's llama.cpp build (2026-12-06): with its pin recorded but its llama-server not installed, a deploy would
+    # leave each of its loads failing at exec. apply refuses first, naming the build, its models and where it goes.
+    import dataclasses
+    registry = load_registry(Path(__file__).parent / "fixtures" / "models.yaml")
+    registry = dataclasses.replace(registry, engines={**registry.engines,
+                                                      "llama.cpp": str(tmp_path / "b11146" / "llama-server")},
+                                   models={**registry.models, **{
+                                       name: dataclasses.replace(registry.models[name], build="b13005")
+                                       for name in ("coder", "embed")}})
+    server = tmp_path / "b13005" / "llama-server"
+    assert spark_apply.builds_not_installed(registry) == [
+        f"b13005, which embed and coder run, isn't installed at {server}: website/how-to/updates.md installs it"]
+    server.parent.mkdir()
+    server.write_text("a stand-in")
+    assert spark_apply.builds_not_installed(registry) == []
+    assert spark_apply.builds_not_installed(load_registry(Path(__file__).parent / "fixtures" / "models.yaml")) == []
