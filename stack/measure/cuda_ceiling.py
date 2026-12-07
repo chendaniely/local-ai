@@ -14,9 +14,8 @@ box cleared and someone watching (Task 41, Step 3):
 - First it prints cudaMemGetInfo's free and total, with nothing allocated. That call starts CUDA, whose context takes
   memory of its own, so MemAvailable's start is read after it.
 - Before each step it reads MemAvailable, and stops when that, less a step, would pass under --reserve (24 GiB by
-  default, the drills' own floor, above the stack's reserve of 17). It never allocates "until failure". There it prints
-  its result, while
-  CUDA still holds every step, so a signal during the free that follows can't lose it (exit 0).
+  default, the drills' own floor; as low as the stack's reserve, 17, which Task 41's rerun gives). It never allocates
+  "until failure". There it prints its result, while CUDA still holds every step, so a signal during the free that follows can't lose it (exit 0).
 - A step is cudaMalloc'd, cudaMemset over all of it, so every page is touched, and synchronized, so the touch is done
   and an error from it is seen at that step. It prints what CUDA holds, MemAvailable, the shortfall (what CUDA holds
   less MemAvailable's fall since the start), and cudaMemGetInfo's free.
@@ -35,8 +34,8 @@ box cleared and someone watching (Task 41, Step 3):
   the script can't know that it is one. With nothing allocated it measures nothing. With cudaMemGetInfo's free, which
   leaves out the page cache, under 1 GiB it is the page cache's signature. Otherwise that signature is absent, and Task
   41's Step 4 asks for a second run before it records the figure. Its words say which.
-- The reserve can only be raised, and the pace only slowed: a --reserve under 24, a --step-gib over 0.25 or a --pause-s
-  under 2.5 is refused, with nothing allocated (exit 2).
+- The reserve can't go under the stack's, and the pace can only be slowed: a --reserve under 17, a --step-gib over 0.25
+  or a --pause-s under 2.5 is refused, with nothing allocated (exit 2).
 - Every pointer is freed on every way out: the stop, a CUDA error, any other error (exit 1), Ctrl-C (130), SIGHUP (129),
   SIGTERM (143), and Ctrl-Z (148), which ends it rather than pausing it, since a paused script would hold CUDA's memory
   with nothing watching the reserve. Under uv run, Ctrl-Z also stops uv itself, which fg lets exit (or kill %1 ends);
@@ -71,14 +70,23 @@ KIB_PER_GIB = 1024 * 1024
 GIB = 1024**3
 LIB = "/opt/local-ai/bin/llama.cpp/b11146/libcudart.so.13"
 
-# The drills' own floor: the default, and the lowest it may be set, as the hog's floor (stack/measure/hog.py; the
-# controller's ruling, 2026-10-16). Until 2026-11-09 it was also the reserve every admitted load keeps free, 4 above the
-# brake's line, 20; Dan's decision that day took those to 17 and 14, and this script keeps the wider 24.
+# The drills' own floor, the default, as the hog's floor (stack/measure/hog.py; the controller's ruling, 2026-10-16).
+# Until 2026-11-09 it was also the reserve every admitted load keeps free, 4 above the brake's line, 20; Dan's decision
+# that day took those to 17 and 14, and this script kept the wider 24. Until 2026-12-07 it was also the lowest it may be
+# set.
 RESERVE_GIB = 24.0
+# The lowest it may be set: the stack's reserve, stack/models.yaml's budget.reserve_gib, which every admitted load keeps
+# free, 3 above the brake's line, 14 (Dan's decision, 2026-12-07, at Task 41's first run: stopped at 24, the run reached
+# 90.50 GiB, and recorded as the ceiling that would bind 9.5 GiB under idle MemAvailable less the reserve, refusing loads
+# the reserve allows; so the rerun measures down to the reserve itself). test_the_least_reserve_is_the_stacks checks it
+# against the registry: a new reserve fails make test until this follows it.
+STACK_RESERVE_GIB = 17.0
 # The pace: the hog's, 0.25 GiB every 2.5 s, 0.1 GiB/s. The brake's rate-of-fall watch (spark/src/spark/brake.py, Task
 # 23) acts only on a fall of MIN_FALL_GIB, 1.5 GiB, within its FALL_WINDOW_S, 2 s. At this pace a 2 s window holds one
 # step at most, since the pause comes after a step has shown, and one step falls 0.25. So the measurement never trips
-# the watch: it passes the warn line, 28, once (memory_warning), and brings no brake_fired (Task 41).
+# the watch, and brings no brake_fired (Task 41). Until 2026-11-09 it passed the warn line, then 28, once
+# (memory_warning). The warn line is 21 since: at the default the script stops at 24, above it, and sends none; at
+# --reserve 17 it passes 21 once, memory_warning, and stops 3 above the brake's line, 14.
 # test_its_pace_stays_under_the_rate_watch checks it with the brake's own constants, so Task 47's new constants re-check
 # it. The pace can only be slowed: a bigger step or a shorter pause is refused.
 STEP_GIB = 0.25
@@ -268,9 +276,12 @@ def read_available_gib(meminfo: Path = MEMINFO) -> float:
 
 
 def _the_reserve(reserve_gib: float) -> str:
-    """The floor in words: the drills' own when it is the default, and the reserve given when it was raised."""
+    """The floor in words: the drills' own when it is the default, the stack's when it is that, and otherwise the
+    reserve given."""
     if reserve_gib == RESERVE_GIB:
         return f"the drills' floor, {reserve_gib:g} GiB"
+    if reserve_gib == STACK_RESERVE_GIB:
+        return f"the stack's reserve, {reserve_gib:g} GiB"
     return f"the reserve you set, --reserve {reserve_gib:g} GiB"
 
 
@@ -537,7 +548,7 @@ EXIT_CODES = f"""exit status:
        ceiling is at least the figure printed; everything freed
   1    an error: --lib unusable, MemAvailable unreadable, output it couldn't write, or a cudaFree
        that failed (the driver frees that memory as the process exits); the rest freed
-  2    refused, nothing allocated: a --reserve under {RESERVE_GIB:g}, or a bigger step or a shorter pause
+  2    refused, nothing allocated: a --reserve under {STACK_RESERVE_GIB:g}, or a bigger step or a shorter pause
   3    stopped, everything freed, nothing measured: MemAvailable not following what CUDA took, or
        a reading under the reserve while CUDA held anything (the watchdog's too); or nothing
        allocated, since MemAvailable was already within a step of the reserve
@@ -560,8 +571,8 @@ def _parser() -> argparse.ArgumentParser:
                         help="CUDA's runtime, libcudart.so.13 (default: llama.cpp's own, above)")
     parser.add_argument("--reserve", type=_above_zero, default=RESERVE_GIB, metavar="GIB",
                         help="it stops before MemAvailable passes under this, and a reading under it while CUDA holds "
-                             f"anything frees everything at once. It can only be raised (default {RESERVE_GIB:g}, the "
-                             "drills' own floor, above the stack's reserve of 17)")
+                             f"anything frees everything at once. It can't go under the stack's reserve, "
+                             f"{STACK_RESERVE_GIB:g} (default {RESERVE_GIB:g}, the drills' own floor)")
     parser.add_argument("--step-gib", type=_above_zero, default=STEP_GIB, metavar="GIB",
                         help=f"how much each step asks for; it can only be made smaller (default {STEP_GIB:g})")
     parser.add_argument("--pause-s", type=_zero_or_more, default=PAUSE_S, metavar="S",
@@ -570,12 +581,12 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _refusal(args: argparse.Namespace) -> str | None:
-    """Why the script won't start, in words, or None. The reserve can only be raised, and the pace only slowed, as the
-    hog's floor and pace (the controller's rulings, 2026-10-16)."""
-    if args.reserve < RESERVE_GIB:
-        return (f"--reserve {args.reserve:g} is under {RESERVE_GIB:g} GiB, the drills' own floor, above the stack's "
-                f"reserve of 17, and the least this script may ever leave; nothing allocated. Leave --reserve out, "
-                f"or give {RESERVE_GIB:g} or more.")
+    """Why the script won't start, in words, or None. The reserve can't go under the stack's (Dan's decision,
+    2026-12-07), and the pace can only be slowed, as the hog's (the controller's rulings, 2026-10-16)."""
+    if args.reserve < STACK_RESERVE_GIB:
+        return (f"--reserve {args.reserve:g} is under {STACK_RESERVE_GIB:g} GiB, the stack's reserve, which every load "
+                f"keeps free, and the least this script may ever leave; nothing allocated. Leave --reserve out for the "
+                f"drills' floor, {RESERVE_GIB:g}, or give {STACK_RESERVE_GIB:g} or more.")
     faster = []
     if args.step_gib > STEP_GIB:
         faster.append(f"--step-gib {args.step_gib:g} is a bigger step than {STEP_GIB:g} GiB")

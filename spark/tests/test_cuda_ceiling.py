@@ -315,9 +315,9 @@ def run(cc, box, *argv):
     return cc.main(list(argv), lib=box.lib, read_available=box.read, sleep=box.sleep, watchdog=box.watchdog)
 
 
-def measure(cc, box, *, pause_s=2.5):
-    return cc.measure(cc.Cuda(box.lib), read_available=box.read, reserve_gib=24.0, step_gib=0.25, pause_s=pause_s,
-                      sleep=box.sleep)
+def measure(cc, box, *, pause_s=2.5, reserve_gib=24.0):
+    return cc.measure(cc.Cuda(box.lib), read_available=box.read, reserve_gib=reserve_gib, step_gib=0.25,
+                      pause_s=pause_s, sleep=box.sleep)
 
 
 def cuda_calls(box, *names):
@@ -422,21 +422,26 @@ def test_cudas_own_context_isnt_taken_for_a_step(cc):
     assert [name for name, _, _ in box.calls[:2]] == ["cudaMemGetInfo", "read"]
 
 
-def test_its_pace_stays_under_the_rate_watch(cc):
+@pytest.mark.parametrize("argv, reserve, steps", [
+    ((), 24.0, 372),
+    # Task 41's rerun (Dan's decision, 2026-12-07): down to the stack's reserve, 17, 3 above the brake's line.
+    (("--reserve", "17"), 17.0, 400),
+], ids=["drills-floor-24", "stack-reserve-17"])
+def test_its_pace_stays_under_the_rate_watch(cc, argv, reserve, steps):
     registry = load_registry(STACK_REGISTRY)
     poll_s = registry.brake.poll_ms / 1000
 
     def watched(pause_s=None):
-        """From 117 down to the reserve, 24, through main at its default step and pause, or with `pause_s`, through
+        """From 117 down to the reserve, through main at its default step and pause, or with `pause_s`, through
         measure (main refuses a faster pace): each of the brake's readings every poll, through Task 23's predict_breach,
         keeping the readings the brake keeps (twice its window). Returns whether each poll would have fired, and the
         readings."""
         box = Box(117.0)
         if pause_s is None:
-            assert run(cc, box) == 0
+            assert run(cc, box, *argv) == 0
         else:
-            assert measure(cc, box, pause_s=pause_s).stopped == "reserve"
-        assert box.reads[0] == (0.0, 117.0) and len(box.allocs) == 372  # from 117 all the way down to 24
+            assert measure(cc, box, pause_s=pause_s, reserve_gib=reserve).stopped == "reserve"
+        assert box.reads[0] == (0.0, 117.0) and len(box.allocs) == steps  # from 117 all the way down to the reserve
         readings, fired, seen = deque(), [], []
         end = max(alloc["at"] for alloc in box.allocs) + 2 * brake.FALL_WINDOW_S
         for i in range(int(end / poll_s) + 1):
@@ -452,7 +457,7 @@ def test_its_pace_stays_under_the_rate_watch(cc):
         return fired, seen
 
     fired, seen = watched()
-    assert min(seen) == 24.0
+    assert min(seen) == reserve and reserve > registry.brake.brake_gib
     assert not any(fired)
     # The same watch fires for a script fifty times as fast, 5 GiB/s: these readings are ones the brake would act on.
     fired, _ = watched(pause_s=0.05)
@@ -673,23 +678,44 @@ def test_it_reads_memgetinfo_before_allocating(cc, capsys):
 
 
 @pytest.mark.parametrize("argv, named", [
-    (["--reserve", "20"], "--reserve 20 is under 24 GiB, the drills' own floor"),
-    (["--reserve", "23.9"], "--reserve 23.9 is under 24 GiB, the drills' own floor"),
-], ids=["20", "23.9"])
-def test_a_reserve_under_24_is_refused(cc, capsys, argv, named):
-    # The reserve can only be raised, as the hog's floor (the controller's ruling, 2026-10-16): nothing loaded, read or
-    # allocated, and the words say what to do instead.
+    (["--reserve", "14"], "--reserve 14 is under 17 GiB, the stack's reserve"),
+    (["--reserve", "16.9"], "--reserve 16.9 is under 17 GiB, the stack's reserve"),
+], ids=["14", "16.9"])
+def test_a_reserve_under_the_stacks_is_refused(cc, capsys, argv, named):
+    # The reserve can't go under the stack's (Dan's decision, 2026-12-07; until then, under the drills' floor, 24, as the
+    # hog's, the controller's ruling of 2026-10-16): nothing loaded, read or allocated, and the words say what to do
+    # instead.
     box = Box(117.0)
     assert run(cc, box, *argv) == 2
     assert box.calls == [] and box.reads == [] and box.allocs == [] and box.watchdog.started == []
     words = capsys.readouterr().err
-    assert named in words and "nothing allocated" in words and "Leave --reserve out, or give 24 or more" in words
-    # A raised reserve runs, stops there, and is named as the one given, to the watchdog too.
+    assert named in words and "nothing allocated" in words
+    assert "Leave --reserve out for the drills' floor, 24, or give 17 or more" in words
+    # The stack's reserve runs, stops there, and is named as the stack's, to the watchdog too.
+    box = Box(25.0)
+    assert run(cc, box, "--reserve", "17") == 0
+    assert len(box.allocs) == 32 and box.live == [] and [r for r, _ in box.watchdog.started] == [17.0]
+    out = capsys.readouterr().out
+    assert "the stack's reserve, 17 GiB" in out and "the drills' own floor" not in out
+    # One between the two is named as the one given.
+    box = Box(25.0)
+    assert run(cc, box, "--reserve", "20") == 0
+    assert len(box.allocs) == 20 and box.live == [] and [r for r, _ in box.watchdog.started] == [20.0]
+    assert "the reserve you set, --reserve 20 GiB" in capsys.readouterr().out
+    # And a raised one too.
     box = Box(32.0)
     assert run(cc, box, "--reserve", "30") == 0
     assert len(box.allocs) == 8 and box.live == [] and [r for r, _ in box.watchdog.started] == [30.0]
     out = capsys.readouterr().out
     assert "the reserve you set, --reserve 30 GiB" in out and "the drills' own floor" not in out
+
+
+def test_the_least_reserve_is_the_stacks(cc):
+    # The least --reserve is the registry's own reserve, which every admitted load keeps free (Dan's decision,
+    # 2026-12-07): a new reserve fails here until the script follows it. It stays above the brake's line.
+    registry = load_registry(STACK_REGISTRY)
+    assert cc.STACK_RESERVE_GIB == registry.budget.reserve_gib
+    assert registry.brake.brake_gib < cc.STACK_RESERVE_GIB < cc.RESERVE_GIB
 
 
 @pytest.mark.parametrize("argv, named", [
@@ -820,9 +846,10 @@ def test_its_help_lists_every_exit_code(cc, capsys):
         assert re.search(rf"^\s+{code}\s", out, re.MULTILINE), code
     words = " ".join(out.split())  # argparse wraps the options' help
     assert "uv itself stays stopped: fg lets it exit" in words and "kill %1" in words
-    assert "It can only be raised" in words and "it can only be made smaller" in words
+    assert "It can't go under the stack's reserve, 17 (default 24, the drills' own floor)" in words
+    assert "it can only be made smaller" in words
     assert "it can only be made longer" in words
-    assert "a --reserve under 24, or a bigger step or a shorter pause" in words and "faster" not in words
+    assert "a --reserve under 17, or a bigger step or a shorter pause" in words and "faster" not in words
     assert "or a cudaFree that failed" in words and "the watchdog's too" in words
     assert "Only an out-of-memory cudaMalloc can be a ceiling, and only once a second run agrees" in words
 

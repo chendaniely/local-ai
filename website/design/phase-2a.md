@@ -9450,6 +9450,37 @@ for the 93 GiB the box can give.
   later. make-room's hold is sized from the figure read at that moment (Task 17), so a late rise
   would leave it short, the rest open to `agent`. A late one is reported to the controller, with
   how late.
+- *(2026-12-07, the first run, and Dan's decision after it:)* Step 3 ran on 2026-12-07, with the
+  stack's reserve at 17 since 2026-11-12, and the script's floor still the drills' 24.
+  - **Its result.** `MemAvailable` was 115.93 GiB at its start. It stopped `reserve` at 24, exit 0:
+    CUDA gave 90.50 GiB in 362 steps, every page touched, and `MemAvailable` fell 91.71 GiB.
+    Neither `brake_fired` nor `memory_warning` was sent: the warn line is 21, under where it
+    stopped. `MemAvailable` less `cudaMemGetInfo`'s free stayed between 18.66 and 18.69 GiB at
+    every step. So CUDA took only free pages, never the page cache, and the run shows nothing about
+    whether CUDA takes from the page cache.
+  - **Memory came back at once.** At the `spark make-room --all`, Qwen3.6's 35 GiB was back in
+    `MemAvailable` while `/running` still showed it `stopping`. The embeddings model's and
+    whisper's came back by the reading, 0.27 s apart, at which each left `/running`. There's no
+    late rise to report.
+  - **Why it isn't recorded.** Step 4 would record 90.50 as `allocatable_gib`, and it would bind.
+    Beside the residents, `ceiling − committed` would be 90.5 − 44 = 46.5 GiB, under the reserve's
+    117 − 44 − 17 = 56. Step 4's *never binds* assumed the script's floor and the reserve were the
+    same, and since 2026-11-09 they aren't. `phase-2a`'s set would still pass, since the coder
+    needs 41. But the `qwen4` branch's three Qwen4 sizes, 48 to 55 GiB, would be refused.
+  - **Dan's decision: rerun down to the stack's reserve.** The script's least `--reserve` becomes
+    the stack's, 17, which `test_the_least_reserve_is_the_stacks` ties to the registry. Its
+    default stays the drills' 24. The rerun is Step 3 again, with the script run as `uv run
+    --no-project stack/measure/cuda_ceiling.py --reserve 17`.
+  - **What to expect.** About 400 steps, about 17 minutes, so *at least about 97.5 GiB*. It
+    passes the warn line, 21, once, so the gate sends `memory_warning` once (read in `spark
+    status`'s *recent* row and `make logs s=gate`). It stops 3 GiB above the brake's line.
+  - **The page cache.** At 24 GiB in the first run, `cudaMemGetInfo`'s free was 5.54 GiB. So the
+    rerun's last ~1.5 GiB have to come from the page cache. An out-of-memory `cudaMalloc` there,
+    with that free under 1 GiB, is the page cache's signature, and Step 4 says **stop and ask
+    Dan**.
+  - **Step 4 records the rerun's figure, not the first run's.** At ~97.5 the ceiling term would
+    still bind beside the residents, by about 2.5 GiB (97.5 − 44 = 53.5, against 56). The figure
+    goes to Dan before it is recorded.
 - [ ] **Step 5: Commit.** **On the Spark:**
 
 ```bash
