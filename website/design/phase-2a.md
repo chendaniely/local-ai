@@ -26,10 +26,10 @@ date: 2026-10-07
 > **Progress (2026-10-07).** The design is approved (Dan, 2026-10-07), and this plan is written,
 > reviewed, and revised after a forward-and-back council, whose fourteen decisions Dan accepted the
 > same day: the *Global Constraints* and the tasks carry them. ~~No task has started. **Next: Task
-> 1.**~~ **Done (2026-10-07 to 16):** Tasks 1 and 3–40, each reviewed (Task 36, Dan's bootstrap re-run and 2a's secret files, run on the box 2026-10-15; Task 37, the web containers' `cap_drop` and the coder's full context deployed from `main` on 2026-10-15, and `main` merged into `phase-2a` at `c97bd82`, pushed from the Mac; Task 38, the cutover, on 2026-10-16: the front, the gate and llama-swap on 900 serving since 10:18, every check of Steps 6 and 7 passed, recorded at `25b953a`; Task 39, a cold boot the same day: udev loads `nvidia-uvm` at boot and the engines start on the GPU under llama-swap's sandbox, recorded at `1c44144`; Task 40, the drills' memory hog, twice reviewed, and `agent`'s OOM score held when tested as `agent`, recorded at `9d3e1aa`; between them, Qwen3.6 back on demand, Dan's decision, deployed at 13:17). ~~**Task 2 [Dan]** runs side by
+> 1.**~~ **Done (2026-10-07 to 16):** Tasks 1 and 3–40, each reviewed (Task 36, Dan's bootstrap re-run and 2a's secret files, run on the box 2026-10-15; Task 37, the web containers' `cap_drop` and the coder's full context deployed from `main` on 2026-10-15, and `main` merged into `phase-2a` at `c97bd82`, pushed from the Mac; Task 38, the cutover, on 2026-10-16: the front, the gate and llama-swap on 900 serving since 10:18, every check of Steps 6 and 7 passed, recorded at `25b953a`; Task 39, a cold boot the same day: udev loads `nvidia-uvm` at boot and the engines start on the GPU under llama-swap's sandbox, recorded at `1c44144`; Task 40, the drills' memory hog, twice reviewed, and `agent`'s OOM score held when tested as `agent`, recorded at `9d3e1aa`; between them, Qwen3.6 back on demand, Dan's decision, deployed at 13:17). **Done 2026-12-07:** Task 41, the CUDA-allocatable ceiling, at least 98.25 GiB, run twice by Dan, the second down to the reserve, 17, by his decision; recorded as its Step 4 says, his decision too (its dated note). ~~**Task 2 [Dan]** runs side by
 > side with the Spark tasks: no task before Task 27 reads what it makes, and it has to be done
 > before Task 27 starts.~~ ~~**Next: Task 38, the cutover.**~~ ~~**Next: Task 39, a cold boot under
-> llama-swap's sandbox.**~~ ~~**Next: Task 40, the drills' memory hog, and `agent`'s OOM score.**~~ **Next: Task 41, the CUDA-allocatable ceiling, carefully.** Until the cutover (Task 38), nothing deploys from `phase-2a` (*Deploys during 2a*, below);
+> llama-swap's sandbox.**~~ ~~**Next: Task 40, the drills' memory hog, and `agent`'s OOM score.**~~ ~~**Next: Task 41, the CUDA-allocatable ceiling, carefully.**~~ **Next: Task 42, the coder swap.** Until the cutover (Task 38), nothing deploys from `phase-2a` (*Deploys during 2a*, below);
 > an urgent fix goes from `main`. *(2026-10-16, Dan's decision, at the cutover: from the cutover
 > until 2a merges, the other way round. Deploys, urgent fixes included, go from the `phase-2a`
 > clone, and from `main` only Task 38's rollback; *Deploys during 2a* has it.)*
@@ -9481,6 +9481,21 @@ for the 93 GiB the box can give.
   - **Step 4 records the rerun's figure, not the first run's.** At ~97.5 the ceiling term would
     still bind beside the residents, by about 2.5 GiB (97.5 − 44 = 53.5, against 56). The figure
     goes to Dan before it is recorded.
+  - **The rerun,** 08:26 to 08:43 the same day, stopped `reserve` at 17, exit 0: CUDA gave
+    **98.25 GiB** in 393 steps, every page touched, and `MemAvailable` fell 98.81, from 115.97.
+    About 34 GiB of it came out of the page cache, which held about 49.5 GiB this time: from about
+    the 250th step `cudaMemGetInfo`'s free stayed under about 4 GiB, near 2 from the 320th, with no
+    CUDA error. So CUDA does take from the page cache, at this pace. `memory_warning` came once,
+    at 08:42, with the brake's one warning line at 21.0 GiB. The brake held nothing, and memory
+    came back at the `make-room --all` as in the first run.
+  - **Dan's decision: Step 4 as written.** `allocatable_gib: 98.25`, `allocatable_measured: true`,
+    a lower bound. It binds by 1.75 GiB: 54.25 GiB beside the residents, not 56, and 98.25, not
+    100, with nothing loaded. That's CUDA's own ~0.8 GiB and idle `MemAvailable` at 116.2, not the
+    registry's 117, not a limit CUDA showed. Render passes the 2a set: the coder needs 41, and
+    13.25 is left beside it for the Qwen3-ASR models. `cosmicbboy-local-ai.md` had no `[adapted]`
+    claim for this to promote, so its new §J holds the measurements as `[verified]`. On the `qwen4`
+    branch, Qwen4's 512K size, estimated at 55, no longer fits beside the residents. Its entry
+    becomes one that loads only after make-room (`needs_room`), until its deploy measures it.
 - [ ] **Step 5: Commit.** **On the Spark:**
 
 ```bash

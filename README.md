@@ -88,7 +88,11 @@ Two of these shape the plan more than the rest:
   throughput. The M.2 is a short **2242**, which narrows the replacement options if it ever gets
   upgraded.
 - **Memory is soldered and shared.** 128 GB is the permanent ceiling and the GPU draws from the
-  same pool. This is the constraint the whole design turns on.
+  same pool. This is the constraint the whole design turns on. *(Measured 2026-12-07, Phase 2a's
+  Task 41: CUDA can allocate **at least 98.25 GiB** of it, a lower bound. Asked for 0.25 GiB steps,
+  every page touched, from 116 GiB available down to the stack's 17 GiB reserve, it gave every one,
+  about 34 GiB of it taken back from the page cache. Above that it is unmeasured: the method never
+  allocates until failure. It was reported near 102 GiB until then.)*
 
 The ConnectX-7 QSFP ports exist to join a second Spark, which is out of scope here
 (`cosmicbboy-local-ai.md` §H). They sit idle on a single-node setup.
@@ -306,6 +310,9 @@ when that file was retired on 2026-09-23.
   demand too. whisper-server runs with `--max-context 0`. The reserve is 17 GiB, the brake's line 14 and the warn line
   21. Nothing is pinned, and the by-hand SGLang coder still runs. `make doctor`: 34 of 34, with one WARN, `ntfy: not
   set up (Task 2, Phase 5)`. The changelog has the deploy.)*
+  *(2026-12-07, Phase 2a's Task 41, committed on `phase-2a`, not yet deployed: the registry's CUDA-allocatable ceiling
+  is the measured 98.25 GiB, a lower bound, where it was the reported 102. Once `make apply` deploys it, 54.25 GiB is
+  free for a load beside the always-loaded models, not 56. The changelog has the measurement.)*
 - **The usage meter** (2026-11-12, Phase 2a's Tasks 44l and U13; [S26](website/scenarios/s26-what-it-cost.md)). The
   front writes a row of numbers per request into `/var/lib/local-ai/usage`, `spark-front:spark-admin 2750`. The gate
   writes a row per decision into `/var/lib/local-ai/gate-ledger`, `spark:spark-admin 2750`. The rows the Mac imports

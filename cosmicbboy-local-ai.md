@@ -316,6 +316,37 @@ council: see* What Phase 1's close decided *below.)*
   measured: a busy engine's stop, and how long after an engine leaves `/running` its memory shows
   in `MemAvailable`. The brake stops counting that memory as on its way the moment the engine
   leaves, so if it lags, the brake unloads a second model. Phase 2's drill measures both.
+  *(The second measured 2026-12-07, §J: it doesn't lag.)*
+
+---
+
+## J. Measured on `brightroar` — Phase 2a
+
+Not from Niels's repo, and no claim of his is promoted by these: numbers measured on this box, on
+2026-12-07 (Phase 2a's Task 41), through llama.cpp b11146's CUDA runtime, 13.4, on the 13.0 driver.
+**[verified]** here means measured on `brightroar`.
+
+- **The CUDA-allocatable ceiling is at least 98.25 GiB.** `stack/measure/cuda_ceiling.py`, run on
+  a cleared box, asked CUDA for 0.25 GiB every 2.5 s, `cudaMemset` over every step, each confirmed
+  in `MemAvailable`. CUDA gave every step until `MemAvailable` was within a step of the stack's
+  17 GiB reserve: 393 steps, 98.25 GiB, while `MemAvailable` fell 98.81, from 115.97. The method
+  never allocates until failure, so this is a lower bound, and what lies above it is unmeasured. It
+  was reported near 102 GiB. A first run earlier that day, stopped at the script's old floor, 24 GiB,
+  reached 90.50 GiB there. **[verified]**
+- **CUDA's allocations take memory back from the page cache.** `cudaMemGetInfo`'s free counts
+  `MemFree` only. In the second run the page cache and the rest of what `MemAvailable` counts beyond
+  `MemFree` came to about 49.5 GiB at the start. From about the 250th step, `cudaMemGetInfo`'s
+  free stayed under about 4 GiB, and near 2 from the 320th, while each step still landed. About
+  34 GiB came out of the page cache that way, with no CUDA error, every step showing in
+  `MemAvailable` within the script's 5 s check. That was `cudaMalloc` at 0.1 GiB/s, not a
+  checkpoint loading, so it neither confirms nor rules out the load wedge in §E.1. **[verified]**
+- **An unloaded engine's memory doesn't lag.** At `spark make-room --all`, Qwen3.6's 35 GiB was
+  back in `MemAvailable` while `/running` still listed it as stopping. The embeddings model's and
+  whisper's were back by the reading, 0.27 s apart, at which each left `/running`. Seen at both
+  runs. **[verified]**
+- **Swap moved a little.** Between earlyoom's hourly lines either side of the second run, which took
+  `MemAvailable` down to 17, swap use rose by about 0.2 GiB. **[verified]** That the run caused it
+  is likely. **Not verified.**
 
 ---
 

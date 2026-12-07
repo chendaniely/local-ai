@@ -183,7 +183,10 @@ with llama-swap stopped. Phase 4a (after Phase 2a) makes it a registry model tha
 *(2026-11-09, Dan's decision, from the next deploy: Qwen3.6, 33 GiB, replaces Gemma, 32, among the
 always-loaded models, and the reserve comes down to 17 by the same day's decision, so that room is
 min(117 − 44 − 17, 102 − 44) = 56 GiB; the model still doesn't fit beside them. On an empty box the
-room becomes min(117 − 17, 102) = 100, not 93.)*
+room becomes min(117 − 17, 102) = 100, not 93.)* *(2026-12-07, Phase 2a's Task 41: the ceiling is
+measured, at least 98.25 GiB, a lower bound, and the registry records that. Beside the always-loaded
+models the room becomes min(56, 98.25 − 44) = 54.25 GiB, and on an empty box min(100, 98.25) =
+98.25.)*
 
 ## What fits
 
