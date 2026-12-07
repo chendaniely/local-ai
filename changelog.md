@@ -12,8 +12,8 @@ records the *current* state; this records how it got there.
 
 **Deployed** by the Spark session, **on the Spark**, from the `phase-2a` clone at `890170c`, with `make apply` and then
 `make pull`, as the 2026-11-16 entry below planned (`make pull` reads the deployed registry, so it runs second). First
-Dan stopped the fast coder (`make fast-coder DO=stop`), which had run by hand since 2026-11-17, so the box was free for
-Phase 2a's Task 41 too.
+Dan stopped the fast coder, which had run by hand since 2026-11-17, by its runbook's *Stop it*; that freed the box
+for Phase 2a's Task 41 too.
 - **What restarted:** the brake, the gate and llama-swap, at 23:09 by the Spark's clock. Nothing was in flight, so
   `make apply` didn't wait, and the gate reloaded the three always-loaded models.
 - **The pull,** 23:09 to 23:35: only the coder's `Qwen3.8-27B-UD-Q4_K_XL.gguf` at `acb953b` came down, 17.66 GB by
