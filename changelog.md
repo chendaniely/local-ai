@@ -61,7 +61,9 @@ at `93903a4` by Dan's override of the seven-day rule for its files, and running 
 stack's b11146 ([the plan's Revisions](website/design/plan.md#revisions)). Nothing on the box has changed: its files
 aren't downloaded, and b13005 isn't installed. It waits for the seven-day rule on the build: from 2026-12-12, b13005
 is pinned and installed in `/opt/local-ai/bin/llama.cpp/b13005/`, the branch merges into `phase-2a`, and `make apply`
-and `make pull` (about 34.6 GiB, both shards and the vision projector) put it on the box.
+and `make pull` (about 34.6 GiB, both shards and the vision projector) put it on the box. *(2026-12-07, on the same
+branch: with the CUDA ceiling measured, the entry above, `-512k` loads only after make-room, `needs_room: true`, since
+its estimated 55 GiB passes the 54.25 left beside the always-loaded models.)*
 
 ---
 

@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 
 from spark import brake
-from spark.budget import free_for_a_load
+from spark.budget import check_set, free_for_a_load
 from spark.registry import ClientKey, load_keys, load_registry
 from spark.versions import load_versions
 
@@ -271,6 +271,21 @@ def test_the_memory_lines_are_dans_of_2026_11_09():
     for model in asr:
         assert model.footprint_gib <= free(committed=coder), model.name
         assert model.footprint_gib <= free(committed=residents, outside=45), model.name
+
+
+def test_qwen4_at_512k_loads_only_after_make_room():
+    # Dan's decision, 2026-12-07: the measured ceiling, at least 98.25, leaves 54.25 beside the always-loaded models, and
+    # Qwen4 at 512K, estimated at 55, doesn't fit there, so it sets needs_room until its deploy measures it. The other
+    # two sizes still fit beside them, and render passes the set.
+    registry = load_registry(STACK_REGISTRY)
+    models = registry.models
+    sizes = [name for name in models if name.startswith("qwen4-35b-a3b-")]
+    assert [name for name in sizes if models[name].needs_room] == ["qwen4-35b-a3b-512k"]
+    residents = sum(m.footprint_gib for m in models.values() if m.resident)
+    beside = free_for_a_load(available=registry.budget.idle_available_gib - residents, reserve=registry.budget.reserve_gib,
+                             owed=0, ceiling=registry.budget.allocatable_gib, committed=residents, starting=0, held=0)
+    assert [name for name in sizes if models[name].footprint_gib > beside] == ["qwen4-35b-a3b-512k"]
+    assert check_set(registry).errors == []
 
 
 def test_the_budget_records_idle_memavailable():
