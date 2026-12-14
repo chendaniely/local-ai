@@ -8,7 +8,7 @@ records the *current* state; this records how it got there.
 
 ---
 
-## 2026-12-13 — b13005 installed for Qwen4, and Qwen4 repinned at Unsloth's MTP update
+## 2026-12-13 — Qwen4 deployed, on b13005 and at Unsloth's MTP update
 
 **On the Spark,** by the Spark session as Dan, as [Phase 1's Task 11, Step 3](website/design/phase-1.md) did b11146,
 with the build number and CUDA 13.5 in place of 13.4: llama.cpp b13005's prebuilt arm64 CUDA build and its CUDA runtime,
@@ -21,6 +21,16 @@ step's last line, which needs sudo; `agent` runs no engine.
   update" of 2026-12-07 replaced the first shard, the same size. Its header is identical to `93903a4`'s, every key and
   all 911 tensors' types and shapes. By range requests on the first MiB of 90 tensors, the MTP layer's 30 (`blk.40`)
   changed and the 60 sampled from the main model are the same. The n-gram shard and the vision projector are `93903a4`'s.
+- **Deployed** by the Spark session, from the `phase-2a` clone at `1d6c85c`, PR #61's merge, with `make apply` and then
+  `make pull`. `make apply` found nothing in flight, restarted the brake, the gate, the front and llama-swap, and the
+  gate reloaded the three always-loaded models. `make install-units` wasn't needed: nothing of root's changed.
+- **The pull,** 20:27 to 21:20: only Qwen4's files came down, both shards and the vision projector at `9bf1758`, about
+  37 GB by the repository's sizes. 440 GB of disk left (`df -h /`).
+- **Checked:** `make doctor` 34 of 34, with ntfy's one WARN; `make status` lists the three sizes. `spark load
+  qwen4-35b-a3b-256k` loaded it on b13005 in 14 s, from the page cache the download had just filled, and
+  `MemAvailable` fell 43.9 GiB, from 78.8 to 34.9, against the registry's estimate of 48, still its figure. Its log
+  shows the MTP draft context created against the target and the vision projector loaded, at 262,144 tokens on one
+  slot. Its speed, and 384K's and 512K's footprints, aren't measured yet.
 
 ---
 
