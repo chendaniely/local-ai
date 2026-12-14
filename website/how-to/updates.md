@@ -26,7 +26,7 @@ decision, 2026-09-28; `CLAUDE.md`, *Building it*).
 | llama.cpp (`llama-server`) | its release's prebuilt arm64 CUDA binaries, in `/opt/local-ai/bin/llama.cpp/<version>/`; `stack/versions.yaml` pins it | By hand, on upgrade day, one component at a time (the plan's *Weekly upgrade day*). Its runbook is written with its first bump. The code written for it moves with it: [Versions the code was written for](#versions-the-code-was-written-for). *(2026-12-06, Dan's decision, for Qwen4: a model that needs a newer build than the stack's names it in its registry entry, `build: b<number>`, and runs that build's `llama-server`, in its own folder beside the stack's; every other model keeps the stack's. The build is a component of its own in `stack/versions.yaml`, named `llama.cpp-<what it's for>` and marked `deployed: true`, which `spark render` requires and `spark doctor`'s version check reads; `spark apply` refuses until it is pinned and its `llama-server` is installed. It is pinned and installed as the stack's was: [Phase 1's Task 11, Step 3](../design/phase-1.md), with the build number changed, by your account, which owns the folder. The modules whose `TESTED_AGAINST` name `llama.cpp` name the new component too, once checked against that build. The first is `llama.cpp-qwen4`, b13005.)* |
 | llama-swap | its release binary, in `/opt/local-ai/bin/llama-swap/<version>/`; pinned | By hand, on upgrade day. Its runbook is written with its first bump. The code written for it moves with it: [Versions the code was written for](#versions-the-code-was-written-for) |
 | whisper.cpp (`whisper-server`) | built on the Spark from its release, in `/opt/local-ai/bin/whisper.cpp/<version>/`; pinned by commit | By hand, on upgrade day. Its runbook is written with its first bump. The code written for it moves with it: [Versions the code was written for](#versions-the-code-was-written-for). A rebuild after the GPU set moves is [the GPU set](#upgrade-day-the-gpu-set)'s step 7 |
-| Open WebUI | its container image; pinned by digest | By hand, on upgrade day. Its runbook is written with its first bump. Before any upgrade, copy its data folder, `/var/lib/local-ai/open-webui`: Open WebUI migrates its database when it starts, and a migration can't be undone |
+| Open WebUI | its container image; pinned by digest | By hand, on upgrade day. ~~Its runbook is written with its first bump.~~ [Its runbook](#upgrade-day-open-webui) *(written 2026-12-13, for its first bump, to v0.14.0)*. Before any upgrade, copy its data folder, `/var/lib/local-ai/open-webui`: Open WebUI migrates its database when it starts, and a migration can't be undone |
 | SearXNG | its container image; pinned by digest | By hand, on upgrade day. Its runbook is written with its first bump |
 | ntfy | its container image on the Synology, pinned by digest | By hand on upgrade day, in its Compose helper, as [ntfy on the Synology](ntfy.md) §6 says |
 | The desktop's snaps (browser, mail, Snap Store, firmware updater) and their runtimes | snap | By themselves, about four times a day |
@@ -647,3 +647,88 @@ seven days old (the rule above the table):
 3. **On the Spark**, `make test` — the hook tests run the real gitleaks — and a `changelog.md`
    entry. Then **on the Mac**, in the clone, `make test` too: step 1 moved the Mac's own copy, and
    its hooks use it.
+
+## Upgrade day: Open WebUI
+
+*(Written 2026-12-13 for its first upgrade, v0.11.4 to v0.14.0, from every release note between the two and a
+reading of both versions' source; not yet run. Its first run corrects this section where the box disagrees.)*
+
+Open WebUI runs in the Compose project, `local-ai-compose.service`, beside SearXNG, from an image that
+`stack/versions.yaml` pins by digest. It migrates its database when it starts, and the migrations can't be undone:
+v0.14.0's last one hashes the stored API keys and has no way down, and v0.11.4 won't start on a database migrated past
+what it knows. So the way back is a copy of the data folder, made with the web services stopped, so that the database
+and its write-ahead log agree.
+
+1. **The pin, by the Spark session,** on or after the release's seventh day. `stack/versions.yaml`'s `open-webui`
+   takes the new version and the digest of the image's multi-arch index (the registry's `docker-content-digest` for
+   the tag, the same kind as before, not the arm64 manifest's). The release notes since the running version are read
+   against `stack/templates/compose.yaml`: removed or renamed settings, the container's user, port and health check,
+   the migrations, and the bugs reported against the new version. Committed on `phase-2a` with `make test` passing,
+   and pushed.
+2. **Pull the image ahead, on the Spark,** in any folder, so the web services are down only for the copy and the
+   migration. Put in the digest step 1 pinned:
+
+   ```bash
+   sudo docker pull ghcr.io/open-webui/open-webui@sha256:<the pinned digest>
+   ```
+
+   The old image stays on disk, for the way back.
+3. **Stop the web services and copy the data folder, on the Spark,** in tmux. Set `d` to today's date and the running
+   version:
+
+   ```bash
+   d=/var/backups/local-ai-open-webui/2026-12-14-v0.11.4
+   systemctl stop local-ai-compose
+   sudo install -d -m 0700 /var/backups/local-ai-open-webui
+   sudo cp -a /var/lib/local-ai/open-webui "$d"
+   sudo diff -rq /var/lib/local-ai/open-webui "$d" && echo "copy matches"
+   sudo du -sh /var/lib/local-ai/open-webui "$d"
+   ```
+
+   Expected: `copy matches`, and the same size twice. SearXNG stops with it. The copy holds every chat, the password
+   hashes and the users' keys: it stays root's, `0700`, and nothing from it enters this repo.
+4. **Deploy, on the Spark,** in `~/git/hub/local-ai` on `phase-2a`. `make apply` stages the Compose project and
+   deploys nothing else. `make install-units` shows root's copy changing, the image line, and installs it. Then start
+   the web services, and the migration runs:
+
+   ```bash
+   make apply
+   make install-units
+   systemctl start local-ai-compose
+   ```
+
+5. **Watch the migration, on the Spark,** in a second terminal:
+
+   ```bash
+   journalctl CONTAINER_NAME=local-ai-open-webui-1 -f
+   ```
+
+   Each migration logs `Running upgrade <from> -> <to>`: 27 of them from v0.11.4 to v0.14.0. The long one moves every
+   chat's messages into a table of their own, 100 chats at a time, logging `Migration progress: moved the messages of
+   N chats`. Leave it to finish: it can resume if it's cut off, but there's no reason to test that. It's done when
+   the log says Uvicorn is running on 127.0.0.1:3000. Ctrl-C ends the `journalctl`, not the container. Then
+   `make doctor` (its web services line answers again) and `make apply-dry-run`, which should have nothing left to
+   change.
+6. **Check it, on the Mac,** in the browser at the Spark's tailnet address:
+   - Settings → About names the new version, and you're still signed in. If not, sign in again: v0.12 changed how
+     sessions are kept.
+   - An older chat takes a new message. On v0.13.5 some older chats failed on every message after the migration
+     (#35359); v0.14.0 tolerates what the migration leaves.
+   - A new chat with Qwen3.6; one with a file attached (files are now read by tool calls, not preloaded: if a model
+     can't see one, turn on Preload files in that model's Features); one with web search; one with a voice note.
+   - A refusal still reads as words: ask Qwen4 at 512K for anything while the always-loaded models are up, and the
+     gate's refusal shows. Since v0.13 the chat renders it as Markdown, so its backticks show as code.
+7. **The way back,** if it fails. **On the Spark,** in `~/git/hub/local-ai` on `phase-2a`: stop the web services
+   and put the copy back first, since the old version won't start on the migrated database. Then revert step 1's
+   commit, and deploy the old pin as step 4 does:
+
+   ```bash
+   d=/var/backups/local-ai-open-webui/2026-12-14-v0.11.4
+   systemctl stop local-ai-compose
+   sudo rm -rf /var/lib/local-ai/open-webui
+   sudo cp -a "$d" /var/lib/local-ai/open-webui
+   ```
+
+   Keep the copy until the new version has run for a week; then `sudo rm -rf` it.
+8. **Record it,** by the Spark session: a `changelog.md` entry, README §Current state, and this section's dated
+   corrections from the run.
