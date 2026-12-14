@@ -34,6 +34,10 @@ HERMES_REASONING = "xhigh"
 # that template refuses high (seen 2026-10-14). A model's variants replace OpenCode's, so these are all it offers, and
 # its default sends no effort, which the template reads as xhigh (checked with OpenCode 2.0.25 and a stand-in server).
 OPENCODE_EFFORTS = ("low", "medium", "xhigh")
+# A model whose template takes other efforts, by its repo, so every size listed over its files gets them. Qwen4's
+# takes xhigh, high, low and off, raises on medium, and reads no effort as high (its chat_template, from its GGUF
+# header, 2026-12-06).
+OPENCODE_EFFORTS_BY_REPO = {"unsloth/Qwen4-35B-A3B-GGUF": ("low", "high", "xhigh")}
 COMPAT = {"supportsStore": False, "supportsDeveloperRole": False, "supportsReasoningEffort": False,
           "supportsUsageInStreaming": True, "supportsStrictMode": False, "maxTokensField": "max_tokens"}
 
@@ -60,7 +64,8 @@ def opencode_provider(registry: Registry, base_url: str, key_env: str) -> dict:
         if m.capability != "chat":
             continue  # embeddings and speech models don't belong in a chat picker
         models[m.name] = {"name": m.name, "limit": {"context": m.ctx, "output": min(32768, m.ctx // 2)},
-                          "variants": {e: {"reasoningEffort": e} for e in OPENCODE_EFFORTS}}
+                          "variants": {e: {"reasoningEffort": e}
+                                       for e in OPENCODE_EFFORTS_BY_REPO.get(m.source.repo, OPENCODE_EFFORTS)}}
     return {"npm": "@ai-sdk/openai-compatible", "name": "Spark",
             "options": {"apiKey": "{env:" + key_env + "}", "baseURL": base_url}, "models": models}
 

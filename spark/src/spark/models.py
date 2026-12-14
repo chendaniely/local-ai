@@ -75,7 +75,7 @@ def pull(registry: Registry, *, download, hf_home: str = HF_HOME, log=print, red
     # spark's, which bootstrap makes, outside this cache, which is spark-pull's.
     failed = 0
     for model in registry.models.values():
-        for file in filter(None, (model.source.file, model.source.mmproj)):
+        for file in model.source.files():  # a split GGUF's every shard, and the projector
             try:
                 path = download(repo_id=model.source.repo, filename=file, revision=model.source.revision,
                                 cache_dir=f"{hf_home}/hub")

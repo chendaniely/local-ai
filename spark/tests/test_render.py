@@ -844,6 +844,44 @@ def test_an_absurd_footprint_is_still_refused_with_its_numbers(tmp_path):
         rendered(path)
 
 
+def with_component(name: str, version: str, deployed: bool = True):
+    """A change for versions_with that adds a component `name` at `version`, unpinned."""
+    return lambda c: c.update({name: {"version": version, "where": ["spark"], "pin": None, "deployed": deployed,
+                                      "docs": "https://example.org/", "changelog": "https://example.org/releases"}})
+
+
+def test_a_model_with_its_own_build_starts_that_builds_llama_server(tmp_path):
+    # Qwen4's build, beside the stack's (Dan's decision, 2026-12-06); the other models keep the engines table's.
+    path = registry_with(tmp_path, lambda d: d["models"]["coder"].update(build="b13005"))
+    registry = load_registry(path)
+    coder, vision = (engine_cmd(registry.models[name], registry) for name in ("coder", "vision-chat"))
+    assert coder[0] == "/opt/local-ai/bin/llama.cpp/b13005/llama-server"
+    assert vision[0] == "/opt/local-ai/bin/llama.cpp/b11146/llama-server"
+    versions = versions_with(tmp_path, with_component("llama.cpp-qwen4", "b13005"))
+    cfg = yaml.safe_load(rendered(path, versions)["llama-swap.yaml"])
+    assert "-- /opt/local-ai/bin/llama.cpp/b13005/llama-server " in cfg["models"]["coder"]["cmd"]
+    assert "-- /opt/local-ai/bin/llama.cpp/b11146/llama-server " in cfg["models"]["vision-chat"]["cmd"]
+
+
+def test_render_refuses_a_build_the_versions_file_doesnt_name(tmp_path):
+    # A build is pinned like any engine: one stack/versions.yaml doesn't list can't be deployed, or checked by doctor.
+    path = registry_with(tmp_path, lambda d: d["models"]["coder"].update(build="b13005"))
+    with pytest.raises(RenderError, match=r"^coder: build b13005 isn't in stack/versions\.yaml: add it as a "
+                                          r"llama\.cpp component \(llama\.cpp-<what it's for>\), as "
+                                          r"website/how-to/updates\.md says"):
+        rendered(path)
+    with pytest.raises(RenderError, match="build b13005 isn't in stack/versions.yaml"):
+        rendered(path, versions_with(tmp_path, with_component("llama.cpp-qwen4", "b13004")))
+    with pytest.raises(RenderError, match="build b13005 isn't in stack/versions.yaml"):
+        # A version alone isn't a llama.cpp build: the component must be llama.cpp's.
+        rendered(path, versions_with(tmp_path, with_component("open-thing", "b13005")))
+    # Marked deployed, so `spark apply` refuses it until it has a pin (versions.unpinned): a build marked otherwise
+    # would deploy unpinned, past the seven-day rule (the review of 96a1459, 2026-12-06).
+    with pytest.raises(RenderError, match=r"^coder: build b13005's component, llama\.cpp-qwen4, must be deployed: "
+                                          r"true, so `spark apply` refuses it until it is pinned"):
+        rendered(path, versions_with(tmp_path, with_component("llama.cpp-qwen4", "b13005", deployed=False)))
+
+
 def test_each_engine_gets_its_own_flags():
     registry = load_registry(FIX / "models.yaml")
     vision, embed, stt, coder = (engine_cmd(registry.models[name], registry)

@@ -125,7 +125,10 @@ each Spark model its own list, `low`, `medium` and `xhigh`, which replaces openc
 sends no effort at all, and the template then uses its own default, `xhigh`, the most thinking: so
 *default* and `xhigh` are the same. Gemma's template ignores the effort. *(Added 2026-10-14, checked
 with opencode 2.0.25 against a stand-in server that recorded what each choice sent: `high` is now
-refused inside opencode, before anything is sent.)*
+refused inside opencode, before anything is sent.)* *(2026-12-06, with Qwen4 on the `qwen4` branch, not
+yet deployed: Qwen4's template takes `xhigh`, `high`, `low` and `off`, and refuses `medium`, so `make
+clients` gives its three sizes `low`, `high` and `xhigh`, and there **Default** means `high`, its
+template's default, not `xhigh`. Every other model keeps the list above.)*
 
 ## If opencode says Unauthorized, or that the Spark doesn't know the key
 

@@ -1416,6 +1416,22 @@ def _catch_signals() -> dict:
     return {signum: signal.signal(signum, handler) for signum in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)}
 
 
+def builds_not_installed(registry: Registry) -> list[str]:
+    """Each llama.cpp build the registry's models name (Qwen4's, 2026-12-06) whose llama-server isn't a file where the
+    model would run it: deployed, each of its loads would fail at exec. One line each, naming its models."""
+    builds: dict[str, list[str]] = {}
+    for model in registry.models.values():
+        if model.build is not None:
+            builds.setdefault(model.build, []).append(model.name)
+    problems = []
+    for build, names in builds.items():
+        server = Path(registry.binary(registry.models[names[0]]))
+        if not server.is_file():
+            problems.append(f"{build}, which {messages._and(names)} run{'s' if len(names) == 1 else ''}, isn't "
+                            f"installed at {server}: website/how-to/updates.md installs it")
+    return problems
+
+
 def run(args: argparse.Namespace) -> int:
     repo = Path.cwd()
     registry_path = repo / "stack/models.yaml"
@@ -1432,6 +1448,11 @@ def run(args: argparse.Namespace) -> int:
         return 1
     registry = _load("registry", registry_path, load_registry)
     files = render(registry, versions, _load("registry", registry_path, Path.read_text))
+    uninstalled = builds_not_installed(registry)  # its pin recorded, but not yet installed (the review of 96a1459)
+    for problem in uninstalled:
+        print(f"apply: llama.cpp {problem}; nothing was changed")
+    if uninstalled:
+        return 1
     for warning in check_budget(registry):  # render() refused the registry on any error, so only the warnings are left
         print(f"apply: warning — {warning}")
     binary = Path(f"{DEPLOY}/bin/llama-swap/{versions['llama-swap'].version}/llama-swap")

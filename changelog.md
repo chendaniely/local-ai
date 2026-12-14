@@ -8,6 +8,22 @@ records the *current* state; this records how it got there.
 
 ---
 
+## 2026-12-13 — b13005 installed for Qwen4, and Qwen4 repinned at Unsloth's MTP update
+
+**On the Spark,** by the Spark session as Dan, as [Phase 1's Task 11, Step 3](website/design/phase-1.md) did b11146,
+with the build number and CUDA 13.5 in place of 13.4: llama.cpp b13005's prebuilt arm64 CUDA build and its CUDA runtime,
+into `/opt/local-ai/bin/llama.cpp/b13005/` (963 MB), beside b11146. Both tarballs matched the digests GitHub publishes,
+every library was found, `llama-server --version` names build 13005, `--list-devices` lists the GB10, so the CUDA 13.5
+runtime runs on the 580 driver, and `libggml-cuda.so` holds `sm_121a` code. `stack/versions.yaml` pins it
+(`llama.cpp-qwen4`), the seven-day rule met on 2026-12-12. Not checked here: `agent` reaching the GPU through it, the
+step's last line, which needs sudo; `agent` runs no engine.
+- **Qwen4 is pinned at `9bf1758`** (Dan's decision, under his override of 2026-12-06): Unsloth's "Official Qwen4 MTP
+  update" of 2026-12-07 replaced the first shard, the same size. Its header is identical to `93903a4`'s, every key and
+  all 911 tensors' types and shapes. By range requests on the first MiB of 90 tensors, the MTP layer's 30 (`blk.40`)
+  changed and the 60 sampled from the main model are the same. The n-gram shard and the vision projector are `93903a4`'s.
+
+---
+
 ## 2026-12-07 — The CUDA-allocatable ceiling, measured: at least 98.25 GiB
 
 Phase 2a's Task 41, run by Dan **on the Spark**, from the `phase-2a` clone, with `spark make-room --all` clearing and
@@ -54,6 +70,20 @@ for Phase 2a's Task 41 too.
   dated 2026-11-17, a download not recorded until now. Each matches the repository's SHA-256 at that revision
   (checked 2026-12-06), so nothing was downloaded. The old three stay until the new ones have run, as
   [its runbook](website/how-to/qwen3.8-flash-next.md) says; whether they have run isn't recorded.
+
+---
+
+## 2026-12-06 — Qwen4 committed on the `qwen4` branch, not yet on the box
+
+`stack/models.yaml` gains Qwen4-35B-A3B on demand at three sizes, `qwen4-35b-a3b-256k`, `-384k` and `-512k`, pinned
+at `93903a4` by Dan's override of the seven-day rule for its files, and running its own llama.cpp, b13005, beside the
+stack's b11146 ([the plan's Revisions](website/design/plan.md#revisions)). Nothing on the box has changed: its files
+aren't downloaded, and b13005 isn't installed. It waits for the seven-day rule on the build: from 2026-12-12, b13005
+is pinned and installed in `/opt/local-ai/bin/llama.cpp/b13005/`, the branch merges into `phase-2a`, and `make apply`
+and `make pull` (about 34.6 GiB, both shards and the vision projector) put it on the box. *(2026-12-07, on the same
+branch: with the CUDA ceiling measured, the entry above, `-512k` loads only after make-room, `needs_room: true`, since
+its estimated 55 GiB passes the 54.25 left beside the always-loaded models.)* *(2026-12-13: b13005 pinned and
+installed, and the files repinned at `9bf1758`: that day's entry.)*
 
 ---
 

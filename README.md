@@ -208,7 +208,9 @@ when that file was retired on 2026-09-23.
   and whisper.cpp **v1.9.4**, built here for `121a-real`, in `/opt/local-ai/bin/whisper.cpp/v1.9.4/`.
   whisper-server uses the system's CUDA 13.0, which is part of the held GPU set. `agent` runs
   llama-server and sees the GPU without docker. Checksums, commits and GPU code in the changelog;
-  the pins in `stack/versions.yaml`.
+  the pins in `stack/versions.yaml`. Since 2026-12-13, Qwen4's own build beside it: llama.cpp
+  **b13005** (arm64 + CUDA 13.5, its runtime beside it) in `/opt/local-ai/bin/llama.cpp/b13005/`,
+  which only the models naming it run.
 - **The fast coder's files** (2026-10-14), outside the stack, and nothing runs them: the image
   `lmsysorg/sglang:v0.5.21`, by hasso5703's digest; Qwen3.8-27B in NVFP4 and its DFlash2 drafter in
   `~/sglang/hf`, 22 GiB; the engine's key file, `~/sglang/secrets/engine.yaml`, Dan's alone; and

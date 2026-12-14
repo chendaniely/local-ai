@@ -452,6 +452,16 @@ minute, embeddings, the suggestion, a printed table) in a short design and plan,
 task (recommended); all of it in one plan and one deploy; or the remap now and the rest after the soak.
 **Dan: the remap now, the rest planned.** He picked the recommended option, with no words of his own.
 
+**Q (2026-12-06): Qwen4-35B-A3B, 3B active, is Haiku by the rule. Is it?** Dan, as its entries went in
+at Haiku: "wait is qwen4 really analogous to haiku? not even sonnet?" Qwen's own benchmarks, on its model
+card, put it above the coder (DeepSWE 61.8 to 42.2, Terminal Bench 21.2 to 5.6) and level with Flash-Next,
+both priced as Sonnet; its 20B n-gram table adds what it knows without adding active parameters, which
+the rule counts. Offered: Sonnet, as the rule's one named exception (recommended); Haiku, by the rule;
+or a rule by capability in place of size, decided apart. **Dan: Sonnet, a named exception.** So the
+rule stays for every other model, `mapping.yaml` prices Qwen4's three sizes as Sonnet with the reason,
+and `spark/tests/test_meter_prices.py`'s `NOT_BY_SIZE` lists them, so the suggestion test still holds
+everywhere else. The benchmarks are Qwen's, not measured here.
+
 ## Speech and embeddings priced (2026-11-12)
 
 **Q: Open WebUI sends a 3-minute voice note asking for a plain transcript, whose answer carries no

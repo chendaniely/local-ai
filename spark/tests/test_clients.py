@@ -395,6 +395,19 @@ def test_opencode_offers_only_the_efforts_qwen38s_template_takes():
     assert p["models"]["vision-chat"]["variants"]["low"] == {"reasoningEffort": "low"}
 
 
+def test_opencode_offers_qwen4_the_efforts_its_template_takes():
+    # Qwen4's template takes xhigh, high, low and off, and raises on medium (its chat_template, read from its GGUF
+    # header on 2026-12-06); its default, with no effort sent, is high. So its variants are low, high and xhigh, keyed
+    # by its repo, so all three of its sizes get them, and every other model keeps Qwen3.8's three.
+    stack = load_registry(Path(__file__).resolve().parents[2] / "stack" / "models.yaml")
+    p = opencode_provider(stack, "http://127.0.0.1:9100/v1", "SPARK_API_KEY")
+    qwen4 = [name for name, m in stack.models.items() if m.source.repo == "unsloth/Qwen4-35B-A3B-GGUF"]
+    assert len(qwen4) == 3
+    for name in qwen4:
+        assert p["models"][name]["variants"] == {e: {"reasoningEffort": e} for e in ("low", "high", "xhigh")}
+    assert p["models"]["qwen3.8-27b"]["variants"] == {e: {"reasoningEffort": e} for e in ("low", "medium", "xhigh")}
+
+
 def test_opencode_merge_keeps_other_providers_and_settings_and_backs_up(tmp_path):
     path = tmp_path / "opencode.json"
     old = {"theme": "x", "provider": {"other": {"options": {"apiKey": "a-stand-in"}}, "spark": {"old": True}}}

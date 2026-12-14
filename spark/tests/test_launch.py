@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import os
 import re
@@ -410,6 +411,19 @@ def test_launch_refuses_not_downloaded_naming_make_pull(box, capsys, model, file
     assert refusal["code"] == "not_downloaded" and "`make pull`" in refusal["reason"] and str(path) in refusal["reason"]
     assert capsys.readouterr().err == f"spark: not starting {model}: {refusal['reason']}\n"
     assert box.execs == [] and box.started() == [] and box.tickets() == []
+
+
+def test_a_split_ggufs_missing_shard_is_not_downloaded(tmp_path):
+    # Qwen4's second shard, its n-gram table (2026-12-06): llama-server needs every shard beside the first.
+    coder = REG.models["coder"]
+    split = dataclasses.replace(coder, source=dataclasses.replace(coder.source, file="Q4/coder-00001-of-00002.gguf"))
+    first, second = (model_file(tmp_path, "coder", f"Q4/coder-0000{i}-of-00002.gguf") for i in (1, 2))
+    first.parent.mkdir(parents=True)
+    first.write_text("weights")
+    found = launch._not_downloaded(split, str(tmp_path))
+    assert found == f"its files aren't all downloaded ({second} isn't there); `make pull` fetches them"
+    second.write_text("the n-gram table")
+    assert launch._not_downloaded(split, str(tmp_path)) is None
 
 
 def test_a_model_whose_every_file_is_there_starts(box):

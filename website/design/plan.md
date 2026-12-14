@@ -4857,6 +4857,23 @@ vid2sub's `phase-2` the same day, at `cb29cf8`, not yet on its `main`*) and in t
   `make flash-next` and the runbook's commands name the new first shard; Phase 4a's budget gains about 1.5 GiB. Every
   other model's pinned files, the registry's and the by-hand ones', are what their repositories hold today (the fast
   coder's NVFP4 repo has newer commits, but only its README differs).
+- **2026-12-06** — Dan's decisions: Qwen4-35B-A3B (Qwen, 2026-12-03, Apache 2.0) joins the registry on demand, with
+  no role, ahead of the bake-off as Qwen3.6 did, which decides later whether it replaces Qwen3.6 as the always-loaded
+  model. Pinned at Unsloth's first upload, `93903a4` (2026-12-04), by Dan's override of the seven-day rule for these
+  files. Its header, read by range requests: native context 1,048,576, architecture `qwen4exp` (Flash-Next's), 10
+  sparse-attention layers of 40 and an MTP layer. At ~69 GiB by arithmetic its full context doesn't fit beside the
+  always-loaded models, so it is listed three times over one set of files, as Qwen3-ASR is, each asked for by name:
+  `qwen4-35b-a3b-256k` (~48 GiB), `-384k` (~52) and `-512k` (~55), each within the 56 left beside them with the
+  reserve kept *(since the next line's measured ceiling, 54.25 is left there: the first two still fit, and `-512k`
+  loads only after make-room)*; none fits beside the coder. b11146 can't load it (its merged tensors arrived in b11886, its tokenizer
+  in b12969), so a model may now name its own llama.cpp build (`build:` in the registry, a `llama.cpp-<what it's for>`
+  component in `stack/versions.yaml`): Qwen4 runs b13005 (2026-12-05, the first with its MTP fix) beside the stack's
+  b11146, which every other model keeps. The seven-day rule still holds for the build: pinned and installed on
+  2026-12-12, and until then `spark apply` refuses the branch, its pin missing. A split GGUF's other shards now come
+  with its first (`Source.files`): Qwen4's n-gram table is its second shard. The meter prices Qwen4 as Sonnet, the size
+  rule's one exception (Dan's decision the same day: Qwen's own benchmarks put it above the coder; [the meter's
+  decisions](usage-meter-qa.md)). Built on the `qwen4` branch, not deployed; from 2026-12-12 it merges into
+  `phase-2a`, deploys, and its first load and speed go to [the speed tests](../reference/speed-tests.md).
 - **2026-12-07** — Phase 2a's Task 41 measured the CUDA-allocatable ceiling, and the open item is resolved.
   - **The first run** stopped at the script's own floor, 24 GiB, at 90.50 GiB. That floor had been the reserve until
     2026-11-09. Recorded, it would have bound 9.5 GiB under idle `MemAvailable` less today's reserve.
@@ -4871,6 +4888,10 @@ vid2sub's `phase-2` the same day, at `cb29cf8`, not yet on its `main`*) and in t
     need at most 11.
   - **On the `qwen4` branch,** Qwen4's 512K size, estimated at 55, no longer fits beside the always-loaded models. Its
     entry becomes one that loads only after make-room, until 2026-12-12's deploy measures it.
+- **2026-12-13** — Qwen4's deploy, a day late. b13005 is pinned and installed (`llama.cpp-qwen4`), a week old on
+  2026-12-12. Dan's decision: Qwen4 moves from `93903a4` to `9bf1758`, Unsloth's "Official Qwen4 MTP update" of
+  2026-12-07, under his override of 2026-12-06 for these files. Its first shard's header is identical; only the MTP
+  layer's weights changed, by range requests on 90 tensors. So the context, the sizes and their estimates stand.
 
 ## Sources
 
