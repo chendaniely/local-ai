@@ -4888,6 +4888,10 @@ vid2sub's `phase-2` the same day, at `cb29cf8`, not yet on its `main`*) and in t
     need at most 11.
   - **On the `qwen4` branch,** Qwen4's 512K size, estimated at 55, no longer fits beside the always-loaded models. Its
     entry becomes one that loads only after make-room, until 2026-12-12's deploy measures it.
+- **2026-12-13** — Qwen4's deploy, a day late. b13005 is pinned and installed (`llama.cpp-qwen4`), a week old on
+  2026-12-12. Dan's decision: Qwen4 moves from `93903a4` to `9bf1758`, Unsloth's "Official Qwen4 MTP update" of
+  2026-12-07, under his override of 2026-12-06 for these files. Its first shard's header is identical; only the MTP
+  layer's weights changed, by range requests on 90 tensors. So the context, the sizes and their estimates stand.
 
 ## Sources
 

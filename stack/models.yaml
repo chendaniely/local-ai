@@ -250,6 +250,10 @@ models:
   # beside the coder: 13.25 GiB are left there (15 until 2026-12-07), and its weights alone are 34.6. No role:
   # whether it replaces Qwen3.6 as the always-loaded model is a later decision, after a bake-off. Pinned at 93903a4,
   # Unsloth's first upload (2026-12-04), by Dan's override of the seven-day rule for these files (2026-12-06).
+  # Pinned at 9bf1758 since 2026-12-13 (Dan's decision, under the same override): Unsloth's "Official Qwen4 MTP update"
+  # (2026-12-07) replaced the first shard, the same size. Its header is identical, every key and all 911 tensors' types
+  # and shapes, and by range requests on the first MiB of 90 tensors, the MTP layer's 30 (blk.40) changed and the 60
+  # sampled from the main model are the same. The n-gram shard and the vision projector are 93903a4's.
   # Its own llama.cpp build, b13005 (stack/versions.yaml's llama.cpp-qwen4): b11146 lacks the merged tensors this
   # GGUF names (attn_qkv_gate, hc_*_down_inject; b11886) and its qwen4 tokenizer (b12969, 2026-12-03), and b13005
   # (2026-12-05) has the fix to its MTP drafts' hidden-state norm (#33778). Its header, read 2026-12-06 by range
@@ -283,7 +287,7 @@ models:
     build: b13005
     source:
       repo: unsloth/Qwen4-35B-A3B-GGUF
-      revision: "93903a4ac761af2b3f55e5f42e42a5264031f542"
+      revision: "9bf175881f7277a5721b020e78d42b0983b07cb1"
       file: UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
       mmproj: mmproj-F16.gguf
     ctx: 262144
@@ -300,7 +304,7 @@ models:
     build: b13005
     source:
       repo: unsloth/Qwen4-35B-A3B-GGUF
-      revision: "93903a4ac761af2b3f55e5f42e42a5264031f542"
+      revision: "9bf175881f7277a5721b020e78d42b0983b07cb1"
       file: UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
       mmproj: mmproj-F16.gguf
     ctx: 393216
@@ -317,7 +321,7 @@ models:
     build: b13005
     source:
       repo: unsloth/Qwen4-35B-A3B-GGUF
-      revision: "93903a4ac761af2b3f55e5f42e42a5264031f542"
+      revision: "9bf175881f7277a5721b020e78d42b0983b07cb1"
       file: UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
       mmproj: mmproj-F16.gguf
     ctx: 524288

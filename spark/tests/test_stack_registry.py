@@ -37,6 +37,12 @@ NATIVE_CTX = {
     # qwen4exp, nextn_predict_layers 1); the second shard, its n-gram table, holds one tensor and no context.
     ("unsloth/Qwen4-35B-A3B-GGUF", "93903a4ac761af2b3f55e5f42e42a5264031f542",
      "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"): 1048576,
+    # Unsloth's "Official Qwen4 MTP update" of that shard (2026-12-07), Qwen4's revision since 2026-12-13 (Dan's
+    # decision): its header, read that day by a range request on the resolve URL, has every key of 93903a4's, so the
+    # same context, architecture and MTP layer; only the MTP layer's weights changed. The entry above stays for the way
+    # back.
+    ("unsloth/Qwen4-35B-A3B-GGUF", "9bf175881f7277a5721b020e78d42b0983b07cb1",
+     "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"): 1048576,
 }
 # Qwen3.8-27B, the coder, was held at 163,840 by an exception here from its early swap on 2026-10-08 until render's
 # corrected budget check reached main the same day (Dan's decision), which let it run at all 262,144.
