@@ -310,9 +310,11 @@ when that file was retired on 2026-09-23.
   demand too. whisper-server runs with `--max-context 0`. The reserve is 17 GiB, the brake's line 14 and the warn line
   21. Nothing is pinned, and the by-hand SGLang coder still runs. `make doctor`: 34 of 34, with one WARN, `ntfy: not
   set up (Task 2, Phase 5)`. The changelog has the deploy.)*
-  *(2026-12-07, Phase 2a's Task 41, committed on `phase-2a`, not yet deployed: the registry's CUDA-allocatable ceiling
-  is the measured 98.25 GiB, a lower bound, where it was the reported 102. Once `make apply` deploys it, 54.25 GiB is
-  free for a load beside the always-loaded models, not 56. The changelog has the measurement.)*
+  *(2026-12-07, Phase 2a's Task 41, ~~committed on `phase-2a`, not yet deployed~~ deployed the same day at 10:15 from
+  the `phase-2a` clone at `f96417f`: the registry's CUDA-allocatable ceiling is the measured 98.25 GiB, a lower bound,
+  where it was the reported 102. ~~Once `make apply` deploys it,~~ 54.25 GiB is free for a load beside the always-loaded
+  models, not 56: `spark status` reads the ceiling as 98.25 and binding. `make doctor`: 34 of 34, with ntfy's one WARN.
+  The changelog has the measurement.)*
 - **The usage meter** (2026-11-12, Phase 2a's Tasks 44l and U13; [S26](website/scenarios/s26-what-it-cost.md)). The
   front writes a row of numbers per request into `/var/lib/local-ai/usage`, `spark-front:spark-admin 2750`. The gate
   writes a row per decision into `/var/lib/local-ai/gate-ledger`, `spark:spark-admin 2750`. The rows the Mac imports

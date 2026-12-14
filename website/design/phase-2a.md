@@ -26,10 +26,10 @@ date: 2026-10-07
 > **Progress (2026-10-07).** The design is approved (Dan, 2026-10-07), and this plan is written,
 > reviewed, and revised after a forward-and-back council, whose fourteen decisions Dan accepted the
 > same day: the *Global Constraints* and the tasks carry them. ~~No task has started. **Next: Task
-> 1.**~~ **Done (2026-10-07 to 16):** Tasks 1 and 3–40, each reviewed (Task 36, Dan's bootstrap re-run and 2a's secret files, run on the box 2026-10-15; Task 37, the web containers' `cap_drop` and the coder's full context deployed from `main` on 2026-10-15, and `main` merged into `phase-2a` at `c97bd82`, pushed from the Mac; Task 38, the cutover, on 2026-10-16: the front, the gate and llama-swap on 900 serving since 10:18, every check of Steps 6 and 7 passed, recorded at `25b953a`; Task 39, a cold boot the same day: udev loads `nvidia-uvm` at boot and the engines start on the GPU under llama-swap's sandbox, recorded at `1c44144`; Task 40, the drills' memory hog, twice reviewed, and `agent`'s OOM score held when tested as `agent`, recorded at `9d3e1aa`; between them, Qwen3.6 back on demand, Dan's decision, deployed at 13:17). **Done 2026-12-07:** Task 41, the CUDA-allocatable ceiling, at least 98.25 GiB, run twice by Dan, the second down to the reserve, 17, by his decision; recorded as its Step 4 says, his decision too (its dated note). ~~**Task 2 [Dan]** runs side by
+> 1.**~~ **Done (2026-10-07 to 16):** Tasks 1 and 3–40, each reviewed (Task 36, Dan's bootstrap re-run and 2a's secret files, run on the box 2026-10-15; Task 37, the web containers' `cap_drop` and the coder's full context deployed from `main` on 2026-10-15, and `main` merged into `phase-2a` at `c97bd82`, pushed from the Mac; Task 38, the cutover, on 2026-10-16: the front, the gate and llama-swap on 900 serving since 10:18, every check of Steps 6 and 7 passed, recorded at `25b953a`; Task 39, a cold boot the same day: udev loads `nvidia-uvm` at boot and the engines start on the GPU under llama-swap's sandbox, recorded at `1c44144`; Task 40, the drills' memory hog, twice reviewed, and `agent`'s OOM score held when tested as `agent`, recorded at `9d3e1aa`; between them, Qwen3.6 back on demand, Dan's decision, deployed at 13:17). **Done 2026-12-07:** Task 41, the CUDA-allocatable ceiling, at least 98.25 GiB, run twice by Dan, the second down to the reserve, 17, by his decision; recorded as its Step 4 says, his decision too (its dated note). Task 42, the coder swap, which the early swap of 2026-10-08 had done: its note records each step, and the coder's test came then. ~~**Task 2 [Dan]** runs side by
 > side with the Spark tasks: no task before Task 27 reads what it makes, and it has to be done
 > before Task 27 starts.~~ ~~**Next: Task 38, the cutover.**~~ ~~**Next: Task 39, a cold boot under
-> llama-swap's sandbox.**~~ ~~**Next: Task 40, the drills' memory hog, and `agent`'s OOM score.**~~ ~~**Next: Task 41, the CUDA-allocatable ceiling, carefully.**~~ **Next: Task 42, the coder swap.** Until the cutover (Task 38), nothing deploys from `phase-2a` (*Deploys during 2a*, below);
+> llama-swap's sandbox.**~~ ~~**Next: Task 40, the drills' memory hog, and `agent`'s OOM score.**~~ ~~**Next: Task 41, the CUDA-allocatable ceiling, carefully.**~~ ~~**Next: Task 42, the coder swap.**~~ **Next: Task 43, the page-cache drill.** Until the cutover (Task 38), nothing deploys from `phase-2a` (*Deploys during 2a*, below);
 > an urgent fix goes from `main`. *(2026-10-16, Dan's decision, at the cutover: from the cutover
 > until 2a merges, the other way round. Deploys, urgent fixes included, go from the `phase-2a`
 > clone, and from `main` only Task 38's rollback; *Deploys during 2a* has it.)*
@@ -9508,6 +9508,31 @@ git commit -m "feat(stack): 🤖 measure the CUDA-allocatable ceiling, and the r
 ***
 
 ### Task 42 [Spark]: the coder swap — Qwen3.8-27B in the registry, apply, then the pull
+
+*(2026-12-07, at Task 42's turn: the early swap did its steps, as Task 37's note said it would.
+What follows records each step against what is now on the box.)*
+
+- **Steps 1 and 2, the entry and its tests.** The entry came in with Dan's early swap,
+  committed on `main` on 2026-10-08, at its full 262,144 tokens from 2026-10-15 (Task 37), and
+  pinned at `acb953b` since 2026-12-06. `NATIVE_CTX` holds both of its files. The coder's own test,
+  `test_the_coder_is_qwen3_8_27b_by_route_a`, came only now, with this note.
+- **`test_the_old_coder_left_the_registry` is dropped.** Dan's decisions brought Qwen3.6-35B-A3B
+  back on demand on 2026-10-16, and made it always loaded from 2026-11-09. So the new test checks
+  that the coder role is Qwen3.8-27B's alone instead.
+- **Steps 3 to 5, the push, the apply and the pull.**
+  - Deployed from a `main` worktree on 2026-10-08, and pulled the same day: 17.6 GB, the cold load
+    30.6 GiB at 163,840 tokens.
+  - At full context with Task 37 on 2026-10-15.
+  - `acb953b` applied and pulled on 2026-12-06, its cold load 36.8 GiB at 262,144 (the changelog).
+- **Step 6, the clients.**
+  - **The Mac:** `make clients` ran again on 2026-11-13, with Task 44l, and Pi, OpenCode and
+    Hermes Agent each sent a request (the changelog).
+  - **`agent`:** no record shows `agent`'s pi written again since the coder changed. Its
+    command, as `agent`, is the step's own: `/opt/local-ai/app/.venv/bin/spark clients pi
+    --write --registry /opt/local-ai/etc/models.yaml --http-idle-timeout-ms 900000`.
+  - **Task 46** checks both pis with a real task.
+- **The way back** isn't needed: Qwen3.6 is always loaded, and its entry is in the registry.
+- **What stays open.** The coder's footprint, 41, is still estimated: Tasks 44 and 45 measure it.
 
 **Files:**
 
