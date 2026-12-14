@@ -30,7 +30,9 @@ step's last line, which needs sudo; `agent` runs no engine.
   qwen4-35b-a3b-256k` loaded it on b13005 in 14 s, from the page cache the download had just filled, and
   `MemAvailable` fell 43.9 GiB, from 78.8 to 34.9, against the registry's estimate of 48, still its figure. Its log
   shows the MTP draft context created against the target and the vision projector loaded, at 262,144 tokens on one
-  slot. Its speed, and 384K's and 512K's footprints, aren't measured yet.
+  slot. Its speed, and 384K's and 512K's footprints, aren't measured yet. *(2026-12-14: its speed is, 82.7 tok/s
+  at 256K with MTP, on [Speed tests](website/reference/speed-tests.md#qwen4-at-256k-through-the-stack); the two
+  footprints still aren't.)*
 
 ---
 

@@ -322,7 +322,8 @@ when that file was retired on 2026-09-23.
   make-room. It runs llama.cpp b13005 from `/opt/local-ai/bin/llama.cpp/b13005/`, and its files are at `9bf1758`. Its
   256K size loaded through the gate in 14 s, from the page cache its download had just filled, and `MemAvailable` fell
   43.9 GiB, against the registry's estimate of 48. `make doctor`: 34 of 34, with ntfy's one WARN. The changelog has
-  the deploy.)*
+  the deploy.)* *(2026-12-14: at 256K it writes 82.7 tok/s with MTP, keeping 60% of its drafts, by
+  [Speed tests](website/reference/speed-tests.md#qwen4-at-256k-through-the-stack).)*
 - **The usage meter** (2026-11-12, Phase 2a's Tasks 44l and U13; [S26](website/scenarios/s26-what-it-cost.md)). The
   front writes a row of numbers per request into `/var/lib/local-ai/usage`, `spark-front:spark-admin 2750`. The gate
   writes a row per decision into `/var/lib/local-ai/gate-ledger`, `spark:spark-admin 2750`. The rows the Mac imports

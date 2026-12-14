@@ -10,6 +10,107 @@ the commands as they were typed, and the numbers as measured, so a later run can
 compared. Numbers from other people's boxes, such as hasso5703's 71.4 tok/s, stay on the pages that
 cite them.
 
+## 2026-12-14 — Qwen4 at 256K, through the stack
+
+**The question.** How fast does Qwen4-35B-A3B write as deployed, at its 256K size with MTP, beside
+the always-loaded models?
+
+**The answer, for this one prompt:** **82.7 tokens a second**, twice the 41.7 of the fast coder and
+of Flash-Next with MTP, in **about 44 GiB**. It uses about 3B of its 35B parameters for each token
+(the A3B in its name). MTP kept 60% of its drafts, against Flash-Next's 55%.
+
+### Setup
+
+| | Qwen4 at 256K |
+|---|---|
+| Engine | llama.cpp b13005, Qwen4's own build, in `/opt/local-ai/bin/llama.cpp/b13005/`, under llama-swap, as deployed on 2026-12-13 |
+| Weights | `unsloth/Qwen4-35B-A3B-GGUF`, `UD-Q4_K_XL`, in two shards, at `9bf1758` |
+| Vision projector | `mmproj-F16.gguf`, loaded |
+| Drafting | MTP, from the model's own MTP layer in the first shard (`--spec-type draft-mtp`), up to 3 tokens a step |
+| Context | 262,144 tokens, on one slot |
+| Requests at once | 1 |
+| How it ran | the deployed stack, through the front with a client key; the gate admitted its load on the first request |
+
+The three always-loaded models (the embeddings, Whisper and Qwen3.6) were up beside it, as always.
+Its flags are the registry's (`stack/models.yaml`): `--load-mode none --spec-type draft-mtp
+--spec-draft-n-max 3 --ctx-checkpoints 8`, with one slot and a 2,048 MiB prompt cache. Qwen4 had
+unloaded at 22:21 the evening before, after an hour idle, so the first request loaded it.
+
+### Commands
+
+**Speed, on the Spark**, in any folder, run by Dan. The request goes through the front, with the key
+on `curl`'s input, never its command line. It's the same question as on 2026-10-14, at
+temperature 0, capped at 1,024 tokens. It ran twice, and the second run counts:
+
+```bash
+o=$(mktemp -d -p ~ qwen4-speed.XXXXXX); echo "$o"
+for i in 1 2; do printf 'Authorization: Bearer %s\n' "$SPARK_API_KEY" | curl -s -H @- -H 'Content-Type: application/json' -o "$o/test-$i.json" -w '%{time_total} s\n' http://127.0.0.1:9100/v1/chat/completions -d '{"model":"qwen4-35b-a3b-256k","messages":[{"role":"user","content":"Write a Python function that parses ISO 8601 dates, with tests."}],"max_tokens":1024,"temperature":0}'; done
+```
+
+**What the answers held, on the Spark**, read by the Spark session from the same folder:
+
+```bash
+jq '{usage, timings}' "$o/test-2.json"
+jq '.choices[0].message | {thinking_chars: (.reasoning_content // "" | length), answer_chars: (.content // "" | length)}' "$o/test-2.json"
+free -g
+```
+
+**The load and the two requests, on the Spark**, from the journal. The gate's `load_started` line
+doesn't name the model, but this was the only load that morning:
+
+```bash
+journalctl --since today -o short-iso | grep -E 'load_started|qwen4-35b-a3b-256k.*(Health check passed|/health|200 [0-9.]+s$)'
+```
+
+**How the meter priced them, on the Spark.** The filter prints only each model's name and tier,
+never its counts or spend:
+
+```bash
+uv run --frozen --project spark spark usage summary --json | jq -c '.by_model[] | select(.model | test("qwen4")) | {model, tier}'
+```
+
+### Results
+
+| | Writing speed | Time for 1,024 tokens | Memory |
+|---|---:|---:|---|
+| **Qwen4 at 256K, with MTP** | **82.7 tok/s** | 12.4 s, both runs (`curl`'s 12.5 for the second; 29.0 for the first, which loaded it) | **about 44 GiB**: its load on 2026-12-13 took 43.9 from available memory, against the registry's 48 |
+| Flash-Next with MTP (2026-10-15) | 41.7 tok/s | 24.6–25.6 s | about 90 GiB, at 128K |
+| The fast coder, Qwen3.8-27B on SGLang (2026-10-14) | 41.7 tok/s | 24.6 s | about 45 GiB, at 266,240 tokens |
+| The coder, Qwen3.8-27B GGUF (2026-10-14) | 23.8 tok/s | 43.0 s | 35 GiB, estimated, at 163,840 tokens |
+
+- **llama.cpp's count:** 82.79 and 82.63 tok/s for the writing (`timings`). The trip through the
+  front and the gate added almost nothing: `curl` timed the second run at 12.45 s, and llama.cpp
+  counted 12.43 s for reading and writing.
+- **MTP:** the model kept 657 of the 1,098 drafted tokens, 60%, in both runs. Worked out from those
+  counts rather than read from a log: each step gives one token of the model's own plus the drafts
+  it keeps, so 1,024 tokens took about 367 steps, about 2.8 tokens a step. Flash-Next took 2.65.
+- **The same text both times,** at temperature 0. All 1,024 tokens were thinking, 3,008 characters
+  of it, with no answer yet, as in every run on this page.
+- **The prompt:** 39 tokens. The second run read only 4 of them and took the other 35 from its cache.
+- **The load:** the gate started it for the first request at 06:55:09, and llama-swap's health
+  check passed at 06:55:26, after waiting 16.3 s: about 17 s. On 2026-12-13, straight after the
+  download, it took 14 s. How much of its files was still in the page cache this time wasn't
+  checked.
+- **Memory after:** 33.9 GiB available with it and the three always-loaded models up (`spark
+  status`), against 34.9 just after its load on 2026-12-13.
+- **The meter** priced both requests as Sonnet, the exception [Model prices](model-prices.md) gives
+  Qwen4.
+
+### What this doesn't tell
+
+- **One prompt, all thinking.** The answer stopped before any code, so how often MTP's drafts land on
+  code isn't known.
+- **Temperature 0,** like every run on this page, not the sampling settings clients send, so MTP's
+  acceptance at those isn't known.
+- **Without MTP isn't measured.** b13005 has no switch for it per request, so it needs a by-hand
+  start with llama-swap stopped (not done).
+- **384K and 512K:** neither their speed nor their footprints are measured; the registry's 52 and
+  55 GiB are estimates.
+- **Reading long prompts** isn't measured; this prompt was 39 tokens.
+- **Vision** wasn't used.
+- **Where the memory goes isn't split.** The engine's output doesn't reach llama-swap's journal, and
+  `spark logs` keeps only its last lines, so no buffer sizes were read.
+
 ## 2026-10-15 — Flash-Next by hand, with and without MTP
 
 **The question.** How fast is Qwen3.8-Flash-Next, the box's biggest model, on llama.cpp, with and
